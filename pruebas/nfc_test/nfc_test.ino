@@ -5,7 +5,7 @@
 //   ESP32 GPIO18 (SCK)  ----> RC522 SCK
 //   ESP32 GPIO23 (MOSI) ----> RC522 MOSI
 //   ESP32 GPIO19 (MISO) ----> RC522 MISO
-//   ESP32 GPIO4          ----> RC522 RST  (GPIO22 queda para el SCL de la OLED)
+//   ESP32 GPIO4          ----> RC522 RST  (se conserva en 4; antes era GPIO22)
 //   ESP32 3.3V          ----> RC522 3.3V  (NO usar 5V)
 //   ESP32 GND           ----> RC522 GND
 //

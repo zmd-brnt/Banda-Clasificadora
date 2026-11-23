@@ -3,7 +3,7 @@ Creación de un sistema de clasificación de objetos usando lector de NFC.
 
 ## Estructura
 
-- `firmware/` — programa final del ESP32 (máquina de estados, HC-SR04, RC522, motor, compuerta, OLED, UART) y sus pruebas en la PC. Ver [firmware/README.md](firmware/README.md).
+- `firmware/` — programa final del ESP32 (máquina de estados, HC-SR04, RC522, motor, compuerta, UART) y sus pruebas en la PC. Ver [firmware/README.md](firmware/README.md).
 - `rpi/` — servidor de la Raspberry Pi: UART, base de datos SQLite y panel web en vivo; incluye un ESP32 emulado y pruebas. Ver [rpi/README.md](rpi/README.md).
 - `web/` — panel web; funciona con datos reales (servido por `rpi/servidor.py`) o como simulador. Ver [web/README.md](web/README.md).
 - `pruebas/` — pruebas de módulos individuales en el hardware. Ver [pruebas/README.md](pruebas/README.md).

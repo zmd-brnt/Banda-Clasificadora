@@ -13,20 +13,18 @@ Sigue clasificando aunque la Raspberry Pi esté apagada.
 Cada módulo debe haber pasado su prueba individual (`pruebas/README.md`). Si algo falla aquí, vuelve a la
 prueba del módulo para aislar la causa. Cableado: [docs/conexiones.md](../docs/conexiones.md).
 
-**Sin el botón de paro instalado**, GPIO39 queda sin pull-down y el firmware puede detectar un paro falso. Para
-probar en la mesa sin el botón: une GPIO25 con STBY y con GPIO39 mediante un cable, y pon la resistencia de
-10 kΩ de ese nodo a GND (así el firmware ve "paro libre").
+**Sin botón físico de paro:** el paro de emergencia es por software (panel web o `e` en el Monitor Serial). GPIO25 va directo a STBY del TB6612 y GPIO39 queda libre.
 
 ## 2. Compilar y cargar
 
-Bibliotecas: **MFRC522** (miguelbalboa) y **Adafruit SSD1306** (instala también Adafruit GFX y Adafruit BusIO).
+Biblioteca externa: **MFRC522** (miguelbalboa). No hay pantalla OLED.
 
 **Arduino IDE:** abre `banda_clasificadora/banda_clasificadora.ino`, placa *ESP32 Dev Module*, instala las
 bibliotecas desde *Administrar bibliotecas* y carga.
 
 **arduino-cli:**
 ```bash
-arduino-cli lib install "MFRC522" "Adafruit SSD1306"
+arduino-cli lib install "MFRC522"
 arduino-cli compile --fqbn esp32:esp32:esp32 firmware/banda_clasificadora
 arduino-cli upload  --fqbn esp32:esp32:esp32 -p /dev/ttyUSB0 firmware/banda_clasificadora
 arduino-cli monitor -p /dev/ttyUSB0 -c baudrate=115200
@@ -45,7 +43,7 @@ Monitor Serial (115200), útil en pruebas de mesa:
 
 | Tecla | Acción |
 |---|---|
-| `s` | Estado completo: ciclo, sensores con distancia, RC522, OLED, paro, enlace, seq, pendientes, conteos, contenedores |
+| `s` | Estado completo: ciclo, sensores con distancia, RC522, enlace, seq, pendientes, conteos, contenedores |
 | `t` | Tabla local |
 | `r` | Igual que el botón Restablecer (arranque, restablecer, confirmar vaciado) |
 | `e` | Paro de emergencia por software |
@@ -68,7 +66,7 @@ ocupación y capacidad de cada contenedor, tabla local y la cola de eventos sin 
 | `deteccion.*` | Distancia y filtro de presencia | Sí |
 | `ultrasonico.*` | Dos HC-SR04, medidos por turnos, con interrupciones (no bloquea) | No |
 | `actuadores.*` | Motor (PWMA) y compuerta doble (2 servos: GPIO13 y GPIO12) | No |
-| `interfaz.*` | Paro, botón Restablecer, LEDs, buzzer activo, OLED | No |
+| `interfaz.*` | Driver STBY, botón Restablecer, LEDs, buzzer activo | No |
 | `nfc.*` | RC522 | No |
 | `enlace.*` | UART: envío, recepción, latido, reintentos | No |
 
@@ -105,8 +103,5 @@ alimentación y desconexión de la Raspberry Pi. El panel exporta el historial c
 
 - Los servos no tienen retroalimentación: la posición de la compuerta solo se verifica indirectamente con el
   sensor de salida (y a simple vista).
-- El paro por hardware corta el motor, **no** los servos (se llevan al centro por software).
+- El paro es solo por software (panel web / Monitor Serial): si el programa se traba, el motor no se corta por hardware (el watchdog reinicia el ESP32 en ~5 s).
 - Piezas muy juntas pueden terminar en rechazo `SIN_LECTURA` (ver `docs/maquina-de-estados.md` §3).
-- GPIO39 (detección del paro) es una de las entradas del ESP32 con fallos conocidos de interrupciones falsas
-  cuando se usa WiFi o el ADC; este firmware no usa ninguno de los dos. Si aparecen paros falsos, revisa el
-  cableado del botón antes que el código.

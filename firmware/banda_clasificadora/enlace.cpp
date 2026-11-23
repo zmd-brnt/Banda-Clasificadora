@@ -22,6 +22,10 @@ bool Enlace::acabaDeConectar() {
 // ---------------------------------------------------------------- Envio
 
 void Enlace::enviar(const char* cuerpo) {
+#if MODO_SOLO_ESP32
+  (void)cuerpo;   // sin Raspberry Pi: nada que transmitir (el Monitor Serial ya muestra todo)
+  return;
+#endif
   char trama[MAX_LINEA + 8];
   if (proto::armarTrama(cuerpo, trama, sizeof(trama)) == 0) return;
   Serial2.print(trama);
@@ -66,6 +70,10 @@ void Enlace::enviarEvento(Evento& e) {
 }
 
 void Enlace::pieza(uint32_t seq, const char* uid, char categoria, uint8_t motivo, uint32_t ciclo_ms) {
+#if MODO_SOLO_ESP32
+  (void)seq; (void)uid; (void)categoria; (void)motivo; (void)ciclo_ms;
+  return;   // sin Raspberry Pi no hay a quien confirmar: no se encolan eventos
+#endif
   uint32_t perdido = 0;
   Evento& e = cola_.agregar(seq, uid, categoria, motivo, ciclo_ms, &perdido);
   if (perdido) {

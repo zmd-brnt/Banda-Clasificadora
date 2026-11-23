@@ -72,7 +72,7 @@ Se mantienen los cuatro módulos del plan anterior; solo cambia el módulo A por
 | Módulo | Tareas                                                                                                                                                                                                                                                                                                                 | ¿Cómo sabemos que quedó?                                                   |
 | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
 | **A**  | Pedir al vendedor las **medidas de la banda** y la **ficha del motor amarillo** (voltaje y corriente). Con eso, dibujar dónde irá el lector NFC (debe quedar a **2 cm o menos** de la etiqueta). Dejar listos soportes, la compuerta del servo y los tres contenedores (cartón o impresión) para instalarlos el martes | Hay medidas, ficha del motor y un dibujo simple de dónde va cada pieza     |
-| **B**  | Cablear sobre mesa (protoboard) y probar una por una: fuente, servo, lector NFC, pantalla, sensores de distancia, motor, paro de emergencia, luces y buzzer. **Medir con multímetro el divisor de voltaje** de los sensores antes de conectarlos                                                                       | Tabla de `docs/conexiones.md` §9 con foto o medición de cada prueba        |
+| **B**  | Cablear sobre mesa (protoboard) y probar una por una: fuente, servo, lector NFC, sensores de distancia, motor, luces y buzzer. **Medir con multímetro el divisor de voltaje** de los sensores antes de conectarlos                                                                       | Tabla de `docs/conexiones.md` §9 con foto o medición de cada prueba        |
 | **C**  | Esperar el hardware de B; mientras tanto, repasar los valores provisionales de `firmware/banda_clasificadora/config.h` y preparar las pruebas de error                                                                                                                                                                 | Lista de qué valores hay que medir                                         |
 | **D**  | Instalar el sistema de la Raspberry Pi, activar su puerto serie y arrancar `rpi/servidor.py` con el ESP32 simulado                                                                                                                                                                                                     | El panel muestra piezas del simulador en un navegador real y en un celular |
 
@@ -122,7 +122,7 @@ ajustar el jueves.
 - Registrar las etiquetas reales desde el panel y comprobar que el ESP32 las usa.
 - Primera tanda larga: **20 pasadas seguidas** sin intervenir.
 
-**Criterio de éxito del día:** la banda clasifica correctamente 18 de 20 y todas las fallas se detectan y se muestran en pantalla y panel.
+**Criterio de éxito del día:** la banda clasifica correctamente 18 de 20 y todas las fallas se detectan y se muestran en el panel.
 
 ### Fase 5 — Pruebas finales y reporte (vie 20 – lun 23)
 
@@ -130,7 +130,7 @@ ajustar el jueves.
 | --------------------------------------------------------------------------- | ---------------- | --------------------------------- |
 | **50 pasadas** con piezas A, B y sin etiqueta; exportar el CSV del panel    | B + C o A + D    | Archivo CSV y tabla de resultados |
 | Arreglar lo que falló el jueves (solo si es sencillo)                       | C                | Cambios en `config.h` o código    |
-| Tomar fotos y capturas (montaje, pantalla, panel)                           | A                | Carpeta de evidencias             |
+| Tomar fotos y capturas (montaje, panel)                           | A                | Carpeta de evidencias             |
 | Escribir el reporte: cada quien su módulo                                   | Cada responsable | Secciones del reporte             |
 | Unir y revisar el reporte; actualizar el presupuesto real                   | Un integrante    | Reporte final                     |
 | Corregir el avance 2: dice "por color" y "IR", ahora es NFC y HC-SR04       | D                | Documento al día                  |
@@ -144,7 +144,7 @@ Con tan poco tiempo, definimos de antemano qué se sacrifica si algo se atrasa.
 
 | Prioridad | Qué | Si se atrasa… |
 |---|---|---|
-| **Indispensable** | Banda avanza, lee etiqueta, la compuerta manda la pieza al contenedor correcto, pantalla muestra el estado, botón de emergencia detiene el motor | No se negocia: todo el tiempo se dirige aquí |
+| **Indispensable** | Banda avanza, lee etiqueta, la compuerta manda la pieza al contenedor correcto, el panel muestra el estado, el paro de emergencia desde el panel detiene el motor | No se negocia: todo el tiempo se dirige aquí |
 | **Muy importante** | Panel web con resultados reales y la Pi guardando el historial | Se puede demostrar con el panel en modo simulado, avisando al profesor |
 | **Importante** | Casos de falla (atasco, contenedor lleno, sin etiqueta) | Se prueban los más sencillos y los demás se explican como limitación |
 | **Deseable** | 50 pasadas completas | Bajar a 30 y decirlo en el reporte (no inventar resultados) |

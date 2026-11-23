@@ -18,11 +18,11 @@
 //   deteccion.*    distancia y filtro de presencia (logica pura, probada)
 //   ultrasonico.*  dos HC-SR04 con interrupciones
 //   actuadores.*   motor (TB6612) y compuerta (servo)
-//   interfaz.*     paro, boton Restablecer, LEDs, buzzer, OLED
+//   interfaz.*     driver STBY, boton Restablecer, LEDs, buzzer
 //   nfc.*          RC522
 //   enlace.*       UART con la Raspberry Pi
 //
-// Bibliotecas: MFRC522 (miguelbalboa), Adafruit SSD1306 (+ Adafruit GFX y BusIO).
+// Biblioteca externa: MFRC522 (miguelbalboa).
 
 #include <Preferences.h>
 #include <esp_system.h>
@@ -59,10 +59,9 @@ const char* const NOMBRE_ESTADO[] = {"PAUSA", "ESPERA", "LECTURA_NFC", "CLASIFIC
 Ultrasonicos sensores;
 Motor motor;
 Compuerta compuerta;
-Paro paro;
+DriverMotor driver;
 BotonRestablecer boton;
 Avisos avisos;
-Pantalla pantalla;
 LectorNfc nfc;
 Enlace enlace;
 TablaLocal tabla;
@@ -93,8 +92,11 @@ bool avisoSalidaInesperada = false;
 char uidActual[MAX_UID + 1] = "-";
 char categoriaActual = 'R';
 uint8_t motivoActual = MOTIVO_OK;
-char lineaPantalla[22] = "";
 bool verDistancias = false;
+char ultimoUid[MAX_UID + 1] = "";   // ultima etiqueta leida (para registrarla con a/b/n)
+unsigned long tSondeoNfc = 0;
+unsigned long tEtiquetaVista = 0;   // ultima vez que el RC522 vio una etiqueta
+unsigned long tGiroPrueba = 0;      // 0 = sin giro de prueba pendiente de regresar al centro
 
 // ================================================================ Utilidades
 
@@ -108,28 +110,6 @@ void guardarContadores() {
 
 void guardarPendientes() { prefs.putBytes("pend", enlace.cola().datos(), ColaPendientes::tamDatos()); }
 
-void ponerLinea(const char* texto) {
-  strncpy(lineaPantalla, texto, sizeof(lineaPantalla) - 1);
-  lineaPantalla[sizeof(lineaPantalla) - 1] = '\0';
-}
-
-void refrescarPantalla(bool forzar = false) {
-  DatosPantalla d;
-  d.estado = NOMBRE_ESTADO[estado];
-  d.a = conteo.a;
-  d.b = conteo.b;
-  d.r = conteo.r;
-  d.sinLectura = conteo.sinLectura;
-  for (int i = 0; i < 3; i++) {
-    d.contenido[i] = contenido[i];
-    d.capacidad[i] = capacidad[i];
-  }
-  d.enlace = enlace.activo();
-  d.pendientes = enlace.cola().cantidad();
-  d.linea = lineaPantalla;
-  pantalla.mostrar(d, forzar);
-}
-
 // Verde = operacion normal, amarillo = espera/pausa, rojo = error o emergencia.
 void ledsSegunEstado() {
   bool rojo = estado == ERROR || estado == EMERGENCIA;
@@ -142,7 +122,18 @@ void cambiarEstado(Estado nuevo) {
   tEstado = millis();
   enlace.estado(NOMBRE_ESTADO[nuevo]);
   ledsSegunEstado();
-  refrescarPantalla(true);
+}
+
+// Guarda la tabla local en NVS con el mismo formato que SYNC: "<version>,<uid>=<cat>;..."
+void guardarTabla() {
+  String s = String((unsigned long)tabla.version()) + ",";
+  for (int i = 0; i < tabla.cantidad(); i++) {
+    if (i > 0) s += ";";
+    s += tabla.en(i).uid;
+    s += "=";
+    s += tabla.en(i).categoria;
+  }
+  prefs.putString("tabla", s);
 }
 
 void enviarContenedores() { enlace.contenedores(contenido, capacidad); }
@@ -150,13 +141,12 @@ void enviarContenedores() { enlace.contenedores(contenido, capacidad); }
 // ================================================================ Errores y emergencia
 
 void entrarEmergencia(const char* origen) {
-  motor.detener();          // el boton fisico ya corto el driver; esto cubre el paro por software
+  motor.detener();          // paro por software (panel web o Monitor Serial): PWM = 0
   compuerta.posicionar('R');
   avisos.buzzer(BUZZER_INTERMITENTE);
   Serial.printf("\n!! PARO DE EMERGENCIA (%s): banda detenida y compuerta al centro.\n", origen);
-  Serial.println("!! La pieza en curso NO se registra. Suelta el paro y presiona Restablecer.");
+  Serial.println("!! La pieza en curso NO se registra. Presiona Restablecer para reanudar.");
   enlace.alerta("EMERGENCIA", origen);
-  ponerLinea("PARO DE EMERGENCIA");
   cambiarEstado(EMERGENCIA);
 }
 
@@ -167,7 +157,6 @@ void entrarError(const char* codigo, const char* detalle, const char* explicacio
   Serial.printf("\n!! %s: %s\n", codigo, explicacion);
   Serial.println("!! Banda detenida. Retira la pieza y presiona Restablecer.");
   enlace.alerta(codigo, detalle);
-  ponerLinea(codigo);
   cambiarEstado(ERROR);
 }
 
@@ -175,13 +164,7 @@ void entrarError(const char* codigo, const char* detalle, const char* explicacio
 void restablecer() {
   switch (estado) {
     case PAUSA:
-      if (paro.presionado()) {
-        Serial.println("No se puede arrancar: el paro de emergencia esta presionado.");
-        avisos.buzzer(BUZZER_CORTO);
-        return;
-      }
       Serial.println(">> Arranque: banda en marcha.");
-      ponerLinea("En marcha");
       enlace.alerta("ARRANQUE");
       tPrimeraDeteccion = 0;
       motor.iniciar(PWM_BANDA_PCT);
@@ -202,11 +185,6 @@ void restablecer() {
 
     case ERROR:
     case EMERGENCIA:
-      if (paro.presionado()) {
-        Serial.println("Suelta primero el boton de paro.");
-        avisos.buzzer(BUZZER_CORTO);
-        return;
-      }
       if (sensores.presente(SENSOR_INSPECCION) || sensores.presente(SENSOR_SALIDA)) {
         Serial.println("Todavia hay una pieza frente a un sensor: retirala primero.");
         avisos.buzzer(BUZZER_CORTO);
@@ -216,7 +194,6 @@ void restablecer() {
       compuerta.posicionar('R');
       enlace.alerta("RESTABLECIDO");
       Serial.println(">> Restablecido: banda en marcha.");
-      ponerLinea("Restablecido");
       tPrimeraDeteccion = 0;
       avisoJuntas = false;
       motor.iniciar(PWM_BANDA_PCT);
@@ -295,10 +272,6 @@ void registrarPieza() {
   enlace.pieza(secuencia, uidActual, categoriaActual, motivoActual, ciclo);
   enviarContenedores();
 
-  char linea[22];
-  snprintf(linea, sizeof(linea), "#%lu %c %s", (unsigned long)secuencia, categoriaActual,
-           motivoActual == MOTIVO_OK ? "OK" : motivoActual == MOTIVO_SIN_LECTURA ? "SIN LEER" : "NO REG");
-  ponerLinea(linea);
 }
 
 // Otra pieza llega a inspeccion mientras la anterior no ha terminado.
@@ -357,6 +330,7 @@ void cicloClasificacion() {
         leido = nfc.leerUid(uidActual);
       }
       if (leido) {
+        strcpy(ultimoUid, uidActual);   // queda lista para registrarla con a/b/n
         char cat = tabla.buscar(uidActual);
         categoriaActual = cat ? cat : 'R';
         motivoActual = cat ? MOTIVO_OK : MOTIVO_NO_REGISTRADA;
@@ -369,8 +343,6 @@ void cicloClasificacion() {
       }
       Serial.printf("  UID %s (%lu ms) -> categoria %c, %s\n", uidActual, enEstado, categoriaActual,
                     nombreMotivo(motivoActual));
-      if (motivoActual == MOTIVO_NO_REGISTRADA) ponerLinea("NO REGISTRADA");
-      else if (motivoActual == MOTIVO_SIN_LECTURA) ponerLinea("SIN LECTURA");
 
       int i = indice(categoriaActual);
       if (contenido[i] >= capacidad[i]) {
@@ -379,9 +351,6 @@ void cicloClasificacion() {
                       contenido[i], capacidad[i]);
         enlace.alerta("CONTENEDOR_LLENO", det);
         avisos.buzzer(BUZZER_DOBLE);
-        char linea[22];
-        snprintf(linea, sizeof(linea), "LLENO %c: vaciar", categoriaActual);
-        ponerLinea(linea);
         cambiarEstado(PAUSA_CONTENEDOR);
       } else {
         iniciarClasificacion();
@@ -455,8 +424,7 @@ void imprimirEstado() {
   Serial.println("--- Estado ---");
   Serial.printf("  Ciclo: %s   Motor: %s   Compuerta: %c\n", NOMBRE_ESTADO[estado],
                 motor.enMarcha() ? "en marcha" : "detenido", compuerta.posicion());
-  Serial.printf("  RC522: %s (0x%02X)   OLED: %s   Paro: %s\n", nfc.ok() ? "OK" : "FALLA", nfc.version(),
-                pantalla.ok() ? "OK" : "no detectada", paro.presionado() ? "PRESIONADO" : "libre");
+  Serial.printf("  RC522: %s (0x%02X)\n", nfc.ok() ? "OK" : "FALLA", nfc.version());
   Serial.printf("  Inspeccion: %s (%.1f cm)   Salida: %s (%.1f cm)\n",
                 sensores.presente(SENSOR_INSPECCION) ? "PIEZA" : "libre", sensores.distancia(SENSOR_INSPECCION),
                 sensores.presente(SENSOR_SALIDA) ? "PIEZA" : "libre", sensores.distancia(SENSOR_SALIDA));
@@ -488,11 +456,66 @@ void atenderMonitor() {
       verDistancias = !verDistancias;
       Serial.println(verDistancias ? "Distancias visibles (cada 500 ms)" : "Distancias ocultas");
       break;
+    case 'a': registrarEtiqueta('A'); break;   // ultima etiqueta leida -> izquierda
+    case 'b': registrarEtiqueta('B'); break;   // -> derecha
+    case 'n': registrarEtiqueta('R'); break;   // -> rechazo (centro)
+    case 'i': compuerta.posicionar('A'); tGiroPrueba = millis(); Serial.println("Compuerta -> izquierda (prueba)"); break;
+    case 'o': compuerta.posicionar('B'); tGiroPrueba = millis(); Serial.println("Compuerta -> derecha (prueba)"); break;
+    case 'c': compuerta.posicionar('R'); tGiroPrueba = 0; Serial.println("Compuerta -> centro"); break;
+    case 'x':
+      tabla.limpiar();
+      guardarTabla();
+      ultimoUid[0] = '\0';
+      Serial.println(">> Tabla local borrada: todas las etiquetas iran a rechazo.");
+      break;
     case 'h':
     case '?':
-      Serial.println("Comandos: s=estado t=tabla r=restablecer/arranque e=emergencia l=tramas d=distancias");
+      Serial.println("Comandos: r=arranque/restablecer  e=emergencia  s=estado  d=distancias  t=tabla");
+      Serial.println("          a=etiqueta->A(izq)  b=etiqueta->B(der)  n=etiqueta->rechazo  x=borrar tabla");
+      Serial.println("          i=servos izq  o=servos der  c=servos centro (prueba manual)");
+      Serial.println("          l=tramas UART (solo con Raspberry Pi)");
       break;
   }
+}
+
+// Modo solo ESP32: con la banda parada o en espera, acercar una etiqueta al RC522 muestra su UID
+// y la deja lista para registrarla con a/b/n.
+void sondearEtiquetas() {
+#if MODO_SOLO_ESP32
+  if (estado != PAUSA && estado != ESPERA) return;
+  if (millis() - tSondeoNfc < 150) return;
+  tSondeoNfc = millis();
+  // Pasados 1.5 s del giro de prueba, la compuerta regresa al centro
+  if (tGiroPrueba && millis() - tGiroPrueba >= 1500) {
+    compuerta.posicionar('R');
+    tGiroPrueba = 0;
+  }
+  char uid[MAX_UID + 1];
+  if (!nfc.leerUid(uid)) return;
+  bool mismaPresentacion = strcmp(uid, ultimoUid) == 0 && millis() - tEtiquetaVista < 800;
+  tEtiquetaVista = millis();
+  if (mismaPresentacion) return;   // la misma etiqueta sigue frente al lector
+  strcpy(ultimoUid, uid);
+  char cat = tabla.buscar(uid);
+  // Prueba de compuerta: la etiqueta mueve los servos aunque no haya pieza en inspeccion
+  compuerta.posicionar(cat ? cat : 'R');
+  tGiroPrueba = millis();
+  Serial.printf("  [NFC] Etiqueta %s -> %s. Compuerta de prueba. Registrar: a=izq b=der n=rechazo\n", uid,
+                cat ? (cat == 'A' ? "A (izquierda)" : cat == 'B' ? "B (derecha)" : "R (rechazo)") : "NO registrada");
+#endif
+}
+
+void registrarEtiqueta(char cat) {
+  if (ultimoUid[0] == '\0') {
+    Serial.println("Primero acerca una etiqueta al RC522 (con la banda en PAUSA o ESPERA).");
+    return;
+  }
+  if (!tabla.asignar(ultimoUid, cat)) {
+    Serial.println("No se pudo registrar (tabla llena: maximo 32 etiquetas).");
+    return;
+  }
+  guardarTabla();
+  Serial.printf(">> %s registrada como %c. Tabla: %d etiquetas.\n", ultimoUid, cat, tabla.cantidad());
 }
 
 void mostrarDistancias() {
@@ -526,15 +549,17 @@ void cargarMemoria() {
   if (prefs.getBytesLength("conteo") == sizeof(conteo)) prefs.getBytes("conteo", &conteo, sizeof(conteo));
   if (prefs.getBytesLength("contenido") == sizeof(contenido)) prefs.getBytes("contenido", contenido, sizeof(contenido));
   if (prefs.getBytesLength("capacidad") == sizeof(capacidad)) prefs.getBytes("capacidad", capacidad, sizeof(capacidad));
+#if !MODO_SOLO_ESP32
   if (prefs.getBytesLength("pend") == ColaPendientes::tamDatos()) {
     prefs.getBytes("pend", enlace.cola().datos(), ColaPendientes::tamDatos());
   }
+#endif
   String guardada = prefs.getString("tabla", "");
   if (guardada.length() > 0 && tabla.cargar(guardada.c_str())) {
     Serial.print("Tabla recuperada de memoria. ");
     imprimirTabla();
   } else {
-    Serial.println("Sin tabla guardada: todas las piezas iran a rechazo hasta recibir SYNC.");
+    Serial.println("Sin tabla guardada: todas las piezas iran a rechazo hasta registrar etiquetas (a/b) o recibir SYNC.");
   }
   Serial.printf("Memoria: ultimo seq %lu, A/B/R %lu/%lu/%lu, %d pendientes sin ACK\n", (unsigned long)secuencia,
                 (unsigned long)conteo.a, (unsigned long)conteo.b, (unsigned long)conteo.r,
@@ -548,7 +573,7 @@ void setup() {
   motor.begin();          // PWM = 0
   compuerta.begin();      // centro
   avisos.begin();
-  paro.begin();           // habilita STBY: el motor sigue parado porque PWM = 0
+  driver.begin();         // habilita STBY: el motor sigue parado porque PWM = 0
   boton.begin();
   delay(200);
 
@@ -561,12 +586,6 @@ void setup() {
   enlace.begin(alRecibirComando, guardarPendientes);
   enlace.alerta("REINICIO", motivo);
 
-  if (pantalla.begin()) {
-    Serial.println("OLED detectada.");
-  } else {
-    Serial.printf("ADVERTENCIA: no responde la OLED en 0x%02X (el sistema sigue sin pantalla).\n", OLED_DIRECCION);
-  }
-
   if (nfc.begin()) {
     Serial.printf("RC522 OK (firmware 0x%02X).\n", nfc.version());
   } else {
@@ -577,14 +596,12 @@ void setup() {
 
   sensores.begin();
 
-  ponerLinea("Pulse Restablecer");
   cambiarEstado(PAUSA);
   enviarContenedores();
 
-  if (paro.presionado()) {
-    Serial.println("Paro de emergencia presionado al encender.");
-    entrarEmergencia("BOTON");
-  }
+#if MODO_SOLO_ESP32
+  Serial.println("MODO SOLO ESP32 (sin Raspberry Pi). Acerca etiquetas al RC522 para registrarlas.");
+#endif
   Serial.println("Banda detenida. Presiona Restablecer (o 'r') para arrancar. 'h' = ayuda.");
 
   enableLoopWDT();   // si loop() se traba mas de ~5 s, el watchdog reinicia el ESP32
@@ -598,17 +615,11 @@ void loop() {
     enviarContenedores();
   }
 
-  // El paro tiene prioridad sobre todo lo demas
-  bool avisoParo = paro.consumirAviso();
-  if ((avisoParo || paro.presionado()) && estado != EMERGENCIA) {
-    entrarEmergencia("BOTON");
-  }
-
   if (boton.pulsado()) restablecer();
   cicloClasificacion();
 
   avisos.actualizar();
   atenderMonitor();
+  sondearEtiquetas();
   mostrarDistancias();
-  refrescarPantalla();
 }

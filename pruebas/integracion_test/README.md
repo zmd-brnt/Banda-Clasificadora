@@ -158,7 +158,7 @@ el problema es la alimentación (capacitor y rama de potencia, §2 de `conexione
   vista.
 - **La emergencia es un comando por software.** En el sistema final el botón debe actuar por interrupción
   y, idealmente, cortar la alimentación del motor sin depender del programa.
-- **Contenedor lleno, OLED, buzzer y LED** no forman parte de esta prueba.
+- **Contenedor lleno, buzzer y LED** no forman parte de esta prueba.
 - **Si se borra la NVS del ESP32** (por ejemplo, con *Erase flash*), el `seq` vuelve a 1 y la Pi lo tomaría
   como duplicados: corre la Pi con `--reiniciar` en ese caso.
 - `PCD_SetAntennaGain(RxGain_max)` sube la ganancia del RC522 respecto a `nfc_test` para mejorar la lectura a ~2 cm.

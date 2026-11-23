@@ -1,5 +1,7 @@
 # Plan de trabajo del equipo — qué falta y cómo dividirlo en 4 módulos
 
+> **Actualización (19 nov 2026):** el equipo eliminó la **pantalla OLED** y el **botón físico de paro** (el paro será por software desde el panel web). Las menciones a OLED, `oled_test`, `paro_test` y botón de paro en este documento son históricas. Ver [conexiones.md](conexiones.md).
+
 > **Cómo leer este documento.** Cada afirmación lleva una etiqueta de origen:
 >
 > - **[Repo]** — está escrito en un archivo del repositorio (se indica cuál).
@@ -20,8 +22,8 @@
 
 | Área | Qué hay ahora | Cómo se probó | Qué falta |
 |---|---|---|---|
-| Firmware final del ESP32 | `firmware/banda_clasificadora/` ([README](../firmware/README.md)): HC-SR04 por interrupciones, motor, compuerta, RC522, OLED, LEDs, buzzer activo, paro y Restablecer, contenedor lleno, watchdog, NVS, "sin supervisor" en la OLED | Compila; 90 verificaciones de la lógica pura en la PC (`firmware/test`) | Cargarlo y probarlo en la banda; medir los valores [PROVISIONAL] de `config.h` |
-| Pruebas de hardware que faltaban | `pruebas/oled_test`, `ultrasonico_test` (con calibración de umbral), `motor_test`, `paro_test`, `indicadores_test` | Compilan | Ejecutarlas y registrar evidencia en `conexiones.md §9` |
+| Firmware final del ESP32 | `firmware/banda_clasificadora/` ([README](../firmware/README.md)): HC-SR04 por interrupciones, motor, compuerta, RC522, LEDs, buzzer activo, Restablecer, contenedor lleno, watchdog, NVS (sin OLED ni botón de paro; paro por software) | Compila; 90 verificaciones de la lógica pura en la PC (`firmware/test`) | Cargarlo y probarlo en la banda; medir los valores [PROVISIONAL] de `config.h` |
+| Pruebas de hardware que faltaban | `ultrasonico_test` (con calibración de umbral), `motor_test`, `indicadores_test` | Compilan | Ejecutarlas y registrar evidencia en `conexiones.md §9` |
 | Protocolo UART | Formato A ampliado: [docs/protocolo-uart.md](protocolo-uart.md). Resuelve los 6 huecos de §4.2 | Pruebas en ambos lados con las mismas tramas | Probar con el ESP32 real conectado a la Pi |
 | Máquina de estados | [docs/maquina-de-estados.md](maquina-de-estados.md). Responde las preguntas de §4.3 | Compila | Confirmar la geometría (§4 de ese documento) y los tiempos |
 | Raspberry Pi | `rpi/` ([README](../rpi/README.md)): servidor (Python estándar + pyserial), SQLite, SSE, SYNC automático, épocas de `seq`, ESP32 emulado, servicio de systemd de ejemplo | 37 pruebas; prueba de punta a punta con el emulador y 30 % de tramas perdidas | Ejecutarlo en la Raspberry Pi |
@@ -280,7 +282,7 @@ Resumen (no sustituye la tabla original):
 | Función | GPIO | Función | GPIO |
 |---|---|---|---|
 | RC522 SS / SCK / MOSI / MISO / RST | 5 / 18 / 23 / 19 / **4** | TB6612 PWMA / AIN1 / AIN2 | 26 / 14 / 27 |
-| OLED SDA / SCL | 21 / 22 | Paro: salida a STBY / lectura | 25 / 39 |
+| GPIO21 / 22 | **libres** (OLED eliminada) | TB6612 STBY (directo) / GPIO39 | 25 / **libre** (sin botón de paro) |
 | HC-SR04 **Echo** inspección / salida (con divisor) | 34 / 35 |
 | HC-SR04 **Trig** inspección / salida | **14 / 27** (decidido, §1.1) | Botón Restablecer | 36 |
 | Servo | 13 | LED verde / amarillo / rojo | 32 / 33 / 2 |

@@ -1,29 +1,12 @@
 #include "interfaz.h"
 
-#include <Wire.h>
-
 #include "config.h"
 
-// ---------------------------------------------------------------- Paro
+// ---------------------------------------------------------------- Driver del motor
 
-static volatile bool avisoParo = false;
-static void IRAM_ATTR isrParo() { avisoParo = true; }
-
-void Paro::begin() {
-  pinMode(PIN_PARO_LECTURA, INPUT);   // GPIO39: solo entrada; pull-down externo de 10 kΩ
-  pinMode(PIN_PARO_SALIDA, OUTPUT);
-  digitalWrite(PIN_PARO_SALIDA, HIGH);   // habilita el driver a traves del contacto NC
-  delay(5);
-  attachInterrupt(digitalPinToInterrupt(PIN_PARO_LECTURA), isrParo, FALLING);
-  avisoParo = false;
-}
-
-bool Paro::presionado() const { return digitalRead(PIN_PARO_LECTURA) == LOW; }
-
-bool Paro::consumirAviso() {
-  if (!avisoParo) return false;
-  avisoParo = false;
-  return true;
+void DriverMotor::begin() {
+  pinMode(PIN_STBY, OUTPUT);
+  digitalWrite(PIN_STBY, HIGH);
 }
 
 // ---------------------------------------------------------------- Boton Restablecer
@@ -89,52 +72,4 @@ void Avisos::actualizar() {
       break;
   }
   digitalWrite(PIN_BUZZER, sonar ? HIGH : LOW);
-}
-
-// ---------------------------------------------------------------- Pantalla
-
-bool Pantalla::begin() {
-  Wire.begin();   // SDA 21, SCL 22
-  Wire.beginTransmission(OLED_DIRECCION);
-  if (Wire.endTransmission() != 0) {   // nadie responde en esa direccion
-    ok_ = false;
-    return false;
-  }
-  oled_ = new Adafruit_SSD1306(OLED_ANCHO, OLED_ALTO, &Wire, -1);
-  ok_ = oled_->begin(SSD1306_SWITCHCAPVCC, OLED_DIRECCION);
-  if (ok_) {
-    oled_->clearDisplay();
-    oled_->setTextColor(SSD1306_WHITE);
-    oled_->setTextSize(1);
-    oled_->setCursor(0, 0);
-    oled_->println("Banda clasificadora");
-    oled_->println("Iniciando...");
-    oled_->display();
-  }
-  return ok_;
-}
-
-void Pantalla::mostrar(const DatosPantalla& d, bool forzar) {
-  if (!ok_) return;
-  if (!forzar && millis() - tUltima_ < PANTALLA_MS) return;
-  tUltima_ = millis();
-
-  // 8 renglones de 21 caracteres con texto tamano 1
-  oled_->clearDisplay();
-  oled_->setCursor(0, 0);
-  oled_->println(d.estado);
-  oled_->drawFastHLine(0, 9, OLED_ANCHO, SSD1306_WHITE);
-  oled_->setCursor(0, 12);
-  oled_->printf("A:%lu B:%lu R:%lu\n", (unsigned long)d.a, (unsigned long)d.b, (unsigned long)d.r);
-  oled_->printf("Sin leer: %lu\n", (unsigned long)d.sinLectura);
-  oled_->printf("C %u/%u %u/%u %u/%u\n", d.contenido[0], d.capacidad[0], d.contenido[1],
-                d.capacidad[1], d.contenido[2], d.capacidad[2]);
-  if (d.enlace) {
-    oled_->printf("Pi: OK  pend: %d\n", d.pendientes);
-  } else {
-    oled_->printf("SIN SUPERVISOR p:%d\n", d.pendientes);
-  }
-  oled_->println();
-  oled_->println(d.linea ? d.linea : "");
-  oled_->display();
 }

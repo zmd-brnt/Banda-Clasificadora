@@ -26,6 +26,11 @@ class TablaLocal {
   // Categoria del UID, o '\0' si no esta registrado.
   char buscar(const char* uid) const;
 
+  // Edicion local (modo solo ESP32): agrega o cambia la categoria de un UID. false si la
+  // tabla esta llena o el UID/categoria no son validos.
+  bool asignar(const char* uid, char categoria);
+  void limpiar() { n_ = 0; }
+
   int cantidad() const { return n_; }
   uint32_t version() const { return version_; }
   const Etiqueta& en(int i) const { return e_[i]; }

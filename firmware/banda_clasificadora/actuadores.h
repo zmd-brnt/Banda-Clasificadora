@@ -1,7 +1,7 @@
 // actuadores.h — Motor de la banda (TB6612FNG) y compuerta doble (2 servos SG90 laterales)
 //
 // Motor: AIN1/AIN2 fijos por cableado, por eso solo se controla la velocidad (PWMA).
-// La habilitacion del driver (STBY) la maneja paro.h, porque pasa por el boton de paro.
+// La habilitacion del driver (STBY) la maneja DriverMotor (interfaz.h).
 
 #pragma once
 #include <Arduino.h>

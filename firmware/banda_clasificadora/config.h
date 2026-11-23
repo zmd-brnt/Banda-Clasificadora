@@ -15,11 +15,6 @@
 #define PIN_RC522_RST    4
 // SCK 18, MOSI 23, MISO 19: bus VSPI por defecto (SPI.begin())
 
-// OLED SSD1306 (I2C por defecto: SDA 21, SCL 22)
-#define OLED_DIRECCION   0x3C   // algunas son 0x3D: confirmar con pruebas/oled_test
-#define OLED_ANCHO       128
-#define OLED_ALTO        64
-
 // HC-SR04 (Echo SIEMPRE a traves del divisor de voltaje, docs/conexiones.md §5.3)
 #define PIN_TRIG_INSP    14
 #define PIN_ECHO_INSP    34
@@ -33,9 +28,9 @@
 // TB6612FNG: AIN1 = 3.3 V y AIN2 = GND fijos por cableado (solo avanza)
 #define PIN_MOTOR_PWMA   26
 
-// Paro de emergencia: GPIO25 alimenta STBY a traves del contacto NC; GPIO39 lee el nodo STBY
-#define PIN_PARO_SALIDA  25
-#define PIN_PARO_LECTURA 39
+// STBY del TB6612: GPIO25 lo pone en ALTO (habilita el driver). Sin boton fisico de paro:
+// el paro de emergencia es por software desde el panel web (comando PARO) o el Monitor Serial.
+#define PIN_STBY         25
 
 // Boton Restablecer / Arranque (pull-up externo de 10 kΩ, activo en BAJO)
 #define PIN_RESTABLECER  36
@@ -96,11 +91,13 @@
 #define CAPACIDAD_INICIAL   15    // piezas por contenedor; se cambia desde el panel
 
 // ---------------------------------------------------------------- Enlace con la Raspberry Pi
+// 1 = ESP32 solo (sin Raspberry Pi): no se transmite nada por UART, no se encolan eventos y las
+//     etiquetas se registran con el teclado del Monitor Serial (a/b/n). 0 = sistema completo.
+#define MODO_SOLO_ESP32    1
 #define LATIDO_MS          1000
 #define ENLACE_TIMEOUT_MS  3000
 #define REINTENTO_MS       1000
 #define MAX_LINEA          700
 
 // ---------------------------------------------------------------- Interfaz local
-#define PANTALLA_MS        250    // refresco maximo de la OLED
 #define ANTIRREBOTE_MS     50

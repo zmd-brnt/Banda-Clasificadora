@@ -61,3 +61,20 @@ char TablaLocal::buscar(const char* uid) const {
   }
   return '\0';
 }
+
+bool TablaLocal::asignar(const char* uid, char categoria) {
+  size_t largo = strlen(uid);
+  if (!uidValido(uid, largo)) return false;
+  if (categoria != 'A' && categoria != 'B' && categoria != 'R') return false;
+  for (int i = 0; i < n_; i++) {
+    if (strcmp(e_[i].uid, uid) == 0) {
+      e_[i].categoria = categoria;
+      return true;
+    }
+  }
+  if (n_ >= MAX_ETIQUETAS) return false;
+  memcpy(e_[n_].uid, uid, largo + 1);
+  e_[n_].categoria = categoria;
+  n_++;
+  return true;
+}
