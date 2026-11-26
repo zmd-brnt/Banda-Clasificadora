@@ -125,3 +125,10 @@ input, select {
 .op-dialogo::backdrop { background: rgba(42, 37, 34, .6); }
 .op-dialogo form { display: flex; flex-direction: column; gap: 1rem; }
 .op-dialogo .op-paro { min-height: 2.75rem; font-size: var(--t-base); }
+
+/* Celular: la tabla de etiquetas debe caber sin desplazar; el UID parte en varias lineas. */
+@media (max-width: 600px) {
+  .op-tabla th, .op-tabla td { padding: .5rem .3rem; }
+  .op-tabla td.uid { white-space: normal; overflow-wrap: anywhere; }
+  .op-tabla .op-btn { padding: .3rem .55rem; }
+}
