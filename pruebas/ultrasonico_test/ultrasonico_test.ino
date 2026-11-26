@@ -1,6 +1,6 @@
 // Prueba HC-SR04: los dos sensores ultrasonicos (inspeccion y salida)
 //
-// Sustituye a pruebas/ir_test (los IR se cambiaron por HC-SR04).
+// Los sensores de presencia son HC-SR04 (no hay sensores IR).
 //
 // Conexiones (docs/conexiones.md §5.3):
 //   HC-SR04 inspeccion: VCC -> +5 V rama logica, GND -> GND comun,
@@ -49,8 +49,9 @@
 #define MUESTRAS    30
 
 // ---- Modo e: mismos valores que firmware/banda_clasificadora/config.h ----
-#define UMBRAL_INSP_CM    8.0f   // [PROVISIONAL] <= umbral -> pieza en la entrada (inspeccion)
-#define UMBRAL_SALIDA_CM  8.0f   // [PROVISIONAL] <= umbral -> pieza en la salida
+// (igual que config.h; si calibras otros umbrales con el modo c, cambialos alla y aqui)
+#define UMBRAL_INSP_CM    5.0f   // decision del equipo (23-nov): solo se detecta hasta 5 cm. <= umbral -> pieza en la entrada (inspeccion)
+#define UMBRAL_SALIDA_CM  5.0f   // decision del equipo (23-nov): solo se detecta hasta 5 cm. <= umbral -> pieza en la salida
 #define DISTANCIA_MIN_CM  1.0f   // ecos mas cortos se consideran invalidos
 #define MUESTRAS_ACTIVAR  2      // mediciones "cerca" seguidas para dar la pieza por presente
 #define MUESTRAS_LIBERAR  3      // mediciones "lejos/sin eco" seguidas para darla por retirada

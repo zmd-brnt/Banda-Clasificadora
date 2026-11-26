@@ -26,6 +26,7 @@
 #include <SPI.h>
 #include <MFRC522.h>
 
+// Valores iguales que config.h (firmware/banda_clasificadora)
 #define SS_PIN  5
 #define RST_PIN 4
 

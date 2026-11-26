@@ -1,13 +1,12 @@
-// Prueba de LEDs, buzzer activo y boton Restablecer
+// Prueba de LEDs y buzzer activo (sin boton: el restablecimiento es desde el panel web)
 //
 // Conexiones (docs/conexiones.md §5.6 y §5.8):
 //   GPIO32 -> 330 Ω -> LED verde -> GND
 //   GPIO33 -> 330 Ω -> LED amarillo -> GND
 //   GPIO2  -> 330 Ω -> LED rojo -> GND        (tambien enciende el LED azul de la placa)
 //   GPIO15 -> 1 kΩ -> base del NPN; buzzer entre +5 V y colector; emisor a GND
-//   Boton Restablecer: 3V3 -> 10 kΩ -> GPIO36, y boton NO entre GPIO36 y GND
 //
-// Que hace: secuencia automatica de LEDs y buzzer, y despues lee el boton.
+// Que hace: secuencia automatica de LEDs y buzzer, con los mismos pitidos que el firmware.
 //
 // Comandos (Monitor Serial a 115200):
 //   v / a / r -> encender/apagar LED verde / amarillo / rojo
@@ -18,15 +17,13 @@
 //   - Cada LED enciende solo con su comando y el color corresponde.
 //   - Con 'b' el buzzer SUENA de forma continua durante 1 s. Si solo hace "clic" al encender y
 //     apagar, es un buzzer PASIVO: avisar, porque el firmware asume buzzer ACTIVO.
-//   - Cada pulsacion del boton imprime UNA sola linea "Restablecer presionado" (antirrebote OK)
-//     y GPIO36 vuelve a ALTO al soltarlo.
 
+// Valores iguales que config.h (firmware/banda_clasificadora)
 #define LED_VERDE    32
 #define LED_AMARILLO 33
 #define LED_ROJO     2
 #define BUZZER       15
-#define BOTON        36
-#define ANTIRREBOTE_MS 50
+#define BUZZER_PULSO_MS 120   // duracion de cada pitido (corto y doble)
 
 void secuencia() {
   const uint8_t leds[] = {LED_VERDE, LED_AMARILLO, LED_ROJO};
@@ -40,11 +37,11 @@ void secuencia() {
   Serial.println("Buzzer: 3 pitidos cortos");
   for (int i = 0; i < 3; i++) {
     digitalWrite(BUZZER, HIGH);
-    delay(150);
+    delay(BUZZER_PULSO_MS);
     digitalWrite(BUZZER, LOW);
-    delay(150);
+    delay(BUZZER_PULSO_MS);
   }
-  Serial.println("Ahora presiona el boton Restablecer (o usa v/a/r/b/q).");
+  Serial.println("Usa v/a/r/b/q para probar cada elemento.");
 }
 
 void alternar(uint8_t pin, const char* nombre) {
@@ -60,21 +57,13 @@ void setup() {
   pinMode(LED_ROJO, OUTPUT);
   pinMode(BUZZER, OUTPUT);
   digitalWrite(BUZZER, LOW);
-  pinMode(BOTON, INPUT);   // pull-up externo obligatorio (GPIO36 no tiene interno)
   delay(300);
   Serial.println();
-  Serial.println("=== Prueba LEDs, buzzer y boton Restablecer ===");
-  if (digitalRead(BOTON) == LOW) {
-    Serial.println("AVISO: GPIO36 esta en BAJO sin presionar: falta el pull-up de 10 kΩ o el boton esta en corto.");
-  }
+  Serial.println("=== Prueba LEDs y buzzer ===");
   secuencia();
 }
 
 void loop() {
-  static bool estable = HIGH, lectura = HIGH;
-  static unsigned long tCambio = 0;
-  static uint32_t pulsaciones = 0;
-
   if (Serial.available()) {
     char c = Serial.read();
     if (c == 'v') alternar(LED_VERDE, "verde");
@@ -86,21 +75,6 @@ void loop() {
       digitalWrite(BUZZER, HIGH);
       delay(1000);
       digitalWrite(BUZZER, LOW);
-    }
-  }
-
-  bool ahora = digitalRead(BOTON);
-  if (ahora != lectura) {
-    lectura = ahora;
-    tCambio = millis();
-  }
-  if (lectura != estable && millis() - tCambio >= ANTIRREBOTE_MS) {
-    estable = lectura;
-    if (estable == LOW) {
-      pulsaciones++;
-      Serial.printf("Restablecer presionado (%lu)\n", (unsigned long)pulsaciones);
-    } else {
-      Serial.println("  ...soltado (GPIO36 = ALTO)");
     }
   }
 }

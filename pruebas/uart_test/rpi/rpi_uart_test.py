@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Prueba UART: Raspberry Pi <-> ESP32
+Prueba UART: Raspberry Pi <-> ESP32, con las tramas reales del protocolo
 
 Conexiones:
   RPi GPIO14 (TXD / pin fisico 8)  ----> ESP32 GPIO16 (RX2)
@@ -18,24 +18,33 @@ Requisitos:
      pip3 install pyserial
 
 Funcionamiento:
-  Escucha mensajes "PING:<n>" del ESP32 por /dev/serial0.
-  Responde con "PONG:<n>" inmediatamente.
+  Usa el formato de linea del firmware final: <cuerpo>*HH\\n (HH = XOR del cuerpo, en hexadecimal;
+  docs/protocolo-uart.md). Escucha las tramas LATIDO del ESP32 por /dev/serial0 y responde con
+  VIVO,<version> inmediatamente. Las tramas con checksum incorrecto se descartan y se cuentan.
+  El checksum y el armado de tramas vienen de rpi/banda/protocolo.py (el mismo modulo del servidor).
 
 Criterio de exito:
-  - La terminal muestra "Recibido: PING:1" -> "Enviado:  PONG:1", etc.
-  - El Monitor Serial del ESP32 muestra los PONG correspondientes.
+  - La terminal muestra "Recibido: LATIDO,0,0,0" -> "Enviado:  VIVO,0", etc.
+  - El Monitor Serial del ESP32 muestra los VIVO correspondientes.
 """
 
-import serial
+import os
 import sys
+
+import serial
+
+# banda.protocolo vive en rpi/: se agrega esa carpeta al path relativa a este archivo
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "rpi"))
+from banda import protocolo  # noqa: E402
 
 PUERTO = "/dev/serial0"
 BAUD = 115200
 
+
 def main():
     print("=== Prueba UART Raspberry Pi ===")
     print(f"Puerto: {PUERTO}  Baud: {BAUD}")
-    print("Esperando mensajes PING del ESP32...")
+    print("Esperando tramas LATIDO del ESP32...")
     print()
 
     try:
@@ -51,29 +60,36 @@ def main():
         sys.exit(1)
 
     contador = 0
+    invalidas = 0
 
     try:
         while True:
-            linea = ser.readline().decode("utf-8", errors="replace").strip()
+            linea = ser.readline().decode("ascii", errors="replace").strip()
 
             if not linea:
                 continue
 
             contador += 1
-            print(f"[{contador}] Recibido: {linea}")
+            cuerpo = protocolo.validar(linea)
+            if cuerpo is None:
+                invalidas += 1
+                print(f"[{contador}] Trama invalida descartada ({invalidas}): {linea!r}")
+                print("---")
+                continue
 
-            if linea.startswith("PING:"):
-                seq = linea.split(":", 1)[1]
-                respuesta = f"PONG:{seq}\n"
-                ser.write(respuesta.encode("utf-8"))
-                print(f"[{contador}] Enviado:  PONG:{seq}")
+            print(f"[{contador}] Recibido: {cuerpo}  (checksum OK)")
+
+            if cuerpo.split(",")[0] == "LATIDO":
+                respuesta = protocolo.cmd_vivo(0)
+                ser.write(protocolo.trama(respuesta))
+                print(f"[{contador}] Enviado:  {respuesta}")
             else:
-                print(f"[{contador}] Mensaje no reconocido, ignorado")
+                print(f"[{contador}] Trama no esperada en esta prueba, ignorada")
 
             print("---")
 
     except KeyboardInterrupt:
-        print("\nPrueba terminada por el usuario.")
+        print(f"\nPrueba terminada por el usuario. Tramas invalidas: {invalidas}")
     finally:
         ser.close()
 

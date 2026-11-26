@@ -37,6 +37,7 @@
 //   1 <angulo>  -> solo el servo 1 (para calibrar)     ej. "1 95"
 //   2 <angulo>  -> solo el servo 2 (para calibrar)     ej. "2 88"
 //   p -> imprime la calibracion actual
+//   a -> ciclo automatico izquierda-centro-derecha-centro (x2); cualquier otra entrada lo cancela
 //
 // Calibracion (con los brazos montados):
 //   1. Envia "c". Si algun brazo no queda paralelo a la banda, busca su angulo con "1 <ang>"
@@ -55,6 +56,7 @@
 
 #include <esp_arduino_version.h>
 
+// Valores iguales que config.h (firmware/banda_clasificadora)
 #define PIN_SERVO1 13    // lateral izquierdo
 #define PIN_SERVO2 12    // lateral derecho
 
@@ -64,6 +66,7 @@
 #define CANAL_S2   1
 
 // ---- Calibracion (ajustar con la compuerta montada) ----
+// Los valores por defecto son los de config.h; al calibrar, copiar los nuevos alli.
 const int  CENTRO_S1     = 90;     // angulo en el que el brazo 1 queda paralelo a la banda
 const int  CENTRO_S2     = 90;     // idem brazo 2
 const int  DESVIO_GRADOS = 45;     // cuanto giran los brazos para desviar
@@ -71,7 +74,7 @@ const int  SENTIDO_IZQ   = +1;     // +1 o -1: hacia donde gira para mandar a la
 const bool INVERTIR_S1   = false;  // true si el servo 1 esta montado al reves
 const bool INVERTIR_S2   = false;  // true si el servo 2 esta montado al reves
 
-// Pulso del SG90: ~500 us = 0 grados, ~2400 us = 180 grados (igual que la prueba anterior)
+// Pulso del SG90: ~500 us = 0 grados, ~2400 us = 180 grados (igual que config.h)
 #define PULSO_MIN_US 500
 #define PULSO_MAX_US 2400
 
@@ -128,26 +131,57 @@ void setup() {
   Serial.println("=== Prueba compuerta doble (2x SG90) ===");
   imprimirCalibracion();
   centro();
-  delay(1000);
-
-  Serial.println("Ciclo automatico: izquierda -> centro -> derecha -> centro (x2)");
-  for (int ciclo = 0; ciclo < 2; ciclo++) {
-    izquierda(); delay(1500);
-    centro();    delay(1500);
-    derecha();   delay(1500);
-    centro();    delay(1500);
-  }
 
   Serial.println();
-  Serial.println("Control manual: i = izquierda  d = derecha  c = centro");
+  Serial.println("Control manual: i = izquierda  d = derecha  c = centro  a = ciclo automatico");
   Serial.println("  <ang> = ambos   '1 <ang>' / '2 <ang>' = uno solo   p = calibracion");
 }
 
+// Ciclo automatico sin bloquear: izquierda -> centro -> derecha -> centro (x2), uno cada PASO_AUTO_MS.
+#define PASO_AUTO_MS 1500
+bool autoActivo = false;
+int pasoAuto = 0;
+unsigned long tPasoAuto = 0;
+
+void automaticoPaso() {
+  switch (pasoAuto % 4) {
+    case 0: izquierda(); break;
+    case 1: centro();    break;
+    case 2: derecha();   break;
+    default: centro();   break;
+  }
+  tPasoAuto = millis();
+  pasoAuto++;
+}
+
+void automaticoAvanzar() {
+  if (!autoActivo || millis() - tPasoAuto < PASO_AUTO_MS) return;
+  if (pasoAuto >= 8) {
+    autoActivo = false;
+    Serial.println("Ciclo automatico terminado.");
+  } else {
+    automaticoPaso();
+  }
+}
+
 void loop() {
+  automaticoAvanzar();
   if (!Serial.available()) return;
   String e = Serial.readStringUntil('\n');
   e.trim();
   if (e.length() == 0) return;
+
+  if (e == "a" || e == "A") {
+    autoActivo = true;
+    pasoAuto = 0;
+    Serial.println("Ciclo automatico: izquierda -> centro -> derecha -> centro (x2)");
+    automaticoPaso();
+    return;
+  }
+  if (autoActivo) {
+    autoActivo = false;
+    Serial.println("Ciclo automatico cancelado.");
+  }
 
   if (e == "i" || e == "I")      izquierda();
   else if (e == "d" || e == "D") derecha();

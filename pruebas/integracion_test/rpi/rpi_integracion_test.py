@@ -12,6 +12,8 @@ Requisitos:
   - pip3 install pyserial
 
 Funcionamiento:
+  - Usa banda/protocolo.py (rpi/) para armar, validar e interpretar las tramas: es el mismo
+    modulo que usa el servidor de la Pi.
   - Es la "tabla maestra": envia SYNC al ESP32 cuando su version no coincide.
   - Responde VIVO a cada LATIDO (el ESP32 lo usa para saber si el enlace sigue).
   - Confirma cada PIEZA con ACK, descarta duplicados por seq y pide REENVIAR los huecos.
@@ -37,21 +39,15 @@ from datetime import datetime
 
 import serial
 
+# banda.protocolo vive en rpi/: se agrega esa carpeta al path relativa a este archivo
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "rpi"))
+from banda import protocolo  # noqa: E402
+
 PUERTO = "/dev/serial0"
 BAUD = 115200
 LATIDO_TIMEOUT_S = 3.0
 ARCHIVO_HISTORIAL = os.path.join(os.path.dirname(os.path.abspath(__file__)), "historial_prueba.csv")
 COLUMNAS = ["seq", "fecha_hora", "uid", "categoria", "motivo", "ciclo_ms", "reenvio"]
-
-ALERTAS = {
-    "REINICIO": "el ESP32 arranco (encendido o reinicio)",
-    "ATASCO": "la pieza no salio del lector en 10 s; ESP32 en ERROR hasta 'r'",
-    "PIEZAS_JUNTAS": "llego otra pieza antes de terminar la anterior",
-    "EMERGENCIA": "paro de emergencia; compuerta al centro",
-    "RESTABLECIDO": "el operador restablecio el sistema",
-    "NFC_FALLA": "el ESP32 no detecta el RC522",
-    "PENDIENTES_PERDIDOS": "se lleno el buffer de pendientes del ESP32; se perdio un evento",
-}
 
 # Tabla maestra: UID -> categoria ("A", "B" o "R")
 TABLA = {
@@ -66,28 +62,10 @@ def version_tabla(tabla):
     return (zlib.crc32(texto.encode("ascii")) & 0xFFFFFFFF) or 1
 
 
-def checksum(cuerpo):
-    x = 0
-    for c in cuerpo.encode("ascii", errors="replace"):
-        x ^= c
-    return x
-
-
 def enviar(ser, cuerpo, mostrar=True):
-    ser.write(f"{cuerpo}*{checksum(cuerpo):02X}\n".encode("ascii"))
+    ser.write(protocolo.trama(cuerpo))
     if mostrar:
         print(f"  [UART >] {cuerpo}")
-
-
-def validar(linea):
-    """Devuelve el cuerpo de la trama o None si el checksum no coincide."""
-    if len(linea) < 4 or linea[-3] != "*":
-        return None
-    cuerpo, hh = linea[:-3], linea[-2:]
-    try:
-        return cuerpo if int(hh, 16) == checksum(cuerpo) else None
-    except ValueError:
-        return None
 
 
 def cargar_historial(reiniciar):
@@ -122,7 +100,7 @@ def main():
             sys.exit(1)
 
     version = version_tabla(TABLA)
-    payload_sync = f"SYNC,{version}," + ";".join(f"{u}={c}" for u, c in sorted(TABLA.items()))
+    payload_sync = protocolo.cmd_sync(version, TABLA)
 
     print("=== Prueba de integracion - Raspberry Pi ===")
     print(f"Puerto: {PUERTO}  Baud: {BAUD}")
@@ -164,38 +142,38 @@ def main():
                 continue
 
             linea = crudo.decode("ascii", errors="replace").strip()
-            cuerpo = validar(linea)
+            cuerpo = protocolo.validar(linea)
             if cuerpo is None:
                 stats["invalidas"] += 1
                 print(f"  [UART <] Trama invalida descartada: {linea!r}")
                 continue
 
-            campos = cuerpo.split(",")
-            tipo = campos[0]
-
-            numericos = {"LATIDO": (1, 2), "PIEZA": (1, 5)}.get(tipo, ())
-            if any(i >= len(campos) or not campos[i].isdigit() for i in numericos):
+            try:
+                msg = protocolo.interpretar(cuerpo)
+            except protocolo.ErrorProtocolo as e:
                 stats["invalidas"] += 1
-                print(f"  [UART <] Campos numericos invalidos: {cuerpo}")
+                print(f"  [UART <] Trama no valida ({e}): {cuerpo}")
                 continue
 
-            if tipo == "LATIDO" and len(campos) == 3:
+            tipo = msg["tipo"]
+
+            if tipo == "LATIDO":
                 ultimo_latido = ahora
                 if not esp32_activo:
                     esp32_activo = True
                     print(">> ESP32 ACTIVO")
-                pendientes, version_esp = int(campos[1]), int(campos[2])
+                pendientes, version_esp = msg["pendientes"], msg["version_tabla"]
                 if pendientes:
                     print(f"  [LATIDO] el ESP32 tiene {pendientes} eventos pendientes")
-                enviar(ser, f"VIVO,{version}", mostrar=False)
+                enviar(ser, protocolo.cmd_vivo(version), mostrar=False)
                 if version_esp != version:
                     print(f"  [SYNC] ESP32 tiene v{version_esp}, se envia v{version}")
                     enviar(ser, payload_sync)
 
-            elif tipo == "PIEZA" and len(campos) == 7 and campos[3] in ("A", "B", "R"):
-                seq = int(campos[1])
-                uid, cat, motivo, ciclo_ms, reenvio = campos[2], campos[3], campos[4], campos[5], campos[6]
-                etiqueta = " (reenvio)" if reenvio == "1" else ""
+            elif tipo == "PIEZA":
+                seq, uid, cat, motivo = msg["seq"], msg["uid"] or "-", msg["categoria"], msg["motivo"] or "OK"
+                ciclo_ms, reenvio = msg["ciclo_ms"], msg["reenvio"]
+                etiqueta = " (reenvio)" if reenvio else ""
                 print(f"[PIEZA seq {seq}]{etiqueta} UID {uid}  cat {cat}  {motivo}  ciclo {ciclo_ms} ms")
 
                 if seq in vistos:
@@ -206,7 +184,7 @@ def main():
                         faltan = [s for s in range(max_seq + 1, seq) if s not in vistos]
                         print(f"  HUECO: faltan seq {faltan}, se pide reenvio")
                         for s in faltan:
-                            enviar(ser, f"REENVIAR,{s}")
+                            enviar(ser, protocolo.cmd_reenviar(s))
                     elif seq < max_seq:
                         print("  Evento atrasado recuperado")
                     vistos.add(seq)
@@ -216,27 +194,28 @@ def main():
                     if motivo in conteo:
                         conteo[motivo] += 1
                     guardar_pieza([seq, datetime.now().isoformat(timespec="seconds"),
-                                   uid, cat, motivo, ciclo_ms, reenvio])
+                                   uid, cat, motivo, ciclo_ms, int(reenvio)])
 
                 acks_recibibles += 1
                 if args.perder_ack and acks_recibibles % args.perder_ack == 0:
                     stats["acks_omitidos"] += 1
                     print(f"  (ACK de seq {seq} omitido a proposito)")
                 else:
-                    enviar(ser, f"ACK,{seq}")
+                    enviar(ser, protocolo.cmd_ack(seq))
 
                 print(f"  Conteo de esta sesion A/B/R: {conteo['A']} / {conteo['B']} / {conteo['R']}"
                       f"  (sin leer {conteo['SIN_LECTURA']}, no registradas {conteo['NO_REGISTRADA']})")
                 print("---")
 
-            elif tipo == "ESTADO" and len(campos) == 2:
-                print(f"  [ESTADO] {campos[1]}")
+            elif tipo == "ESTADO":
+                print(f"  [ESTADO] {msg['estado']}")
 
-            elif tipo == "ALERTA" and len(campos) == 2:
-                print(f"!! ALERTA del ESP32: {campos[1]} - {ALERTAS.get(campos[1], 'codigo desconocido')}")
+            elif tipo == "ALERTA":
+                nivel, texto = protocolo.describir_alerta(msg["codigo"], msg["detalle"])
+                print(f"!! ALERTA del ESP32 ({nivel}): {msg['codigo']} - {texto}")
 
             else:
-                print(f"  [UART <] Trama no reconocida: {cuerpo}")
+                print(f"  [UART <] Trama no esperada en esta prueba: {cuerpo}")
 
     except KeyboardInterrupt:
         print()

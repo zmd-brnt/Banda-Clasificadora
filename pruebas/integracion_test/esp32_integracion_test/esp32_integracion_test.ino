@@ -1,14 +1,15 @@
 // Prueba de integracion: NFC RC522 + compuerta doble (2 servos SG90) + UART con Raspberry Pi
 //
 // Objetivo:
-//   Reproducir el ciclo de clasificacion del proyecto usando SOLO el lector NFC, el servo y el
-//   enlace UART. No hay IR, motor ni banda: la pieza (etiqueta) se acerca y se retira a mano.
+//   Reproducir el ciclo de clasificacion del proyecto usando SOLO el lector NFC, los servos y el
+//   enlace UART. No hay sensores de presencia, motor ni banda: la pieza (etiqueta) se acerca y se retira a mano.
 //   Los pasos que dependen de hardware ausente se sustituyen asi:
-//     - IR de inspeccion  -> la presencia de la etiqueta en el lector (o el comando 'p' para una
-//                            pieza SIN etiqueta).
+//     - Sensor de inspeccion (HC-SR04) -> la presencia de la etiqueta en el lector (o el comando
+//                            'p' para una pieza SIN etiqueta).
 //     - Motor de la banda -> mensajes "banda detenida / banda en marcha" (no se mueve nada).
-//     - IR de salida      -> tiempo fijo de transito (TRANSITO_MS) despues de retirar la pieza.
-//     - Boton de paro     -> comando 'e'.   Boton restablecer -> comando 'r'.
+//     - Sensor de salida (HC-SR04) -> tiempo fijo de transito (TRANSITO_MS) despues de retirar la pieza.
+//     - Paro y restablecer -> comandos 'e' y 'r' del Monitor Serial, o PARO y RESTABLECER por UART
+//                            (como el panel web: el firmware final no tiene boton fisico).
 //
 // Ciclo (secciones 5 y 8 del documento del proyecto):
 //   1. ESPERA          Se espera una pieza nueva en el lector.
@@ -16,9 +17,9 @@
 //   3.                 Se consulta la tabla local (sincronizada desde la Raspberry Pi).
 //   4. CLASIFICANDO    Los dos servos giran juntos: A -> izquierda, B -> derecha, rechazo -> centro
 //                      (la pieza pasa de frente).
-//   5. LIBERA_LECTOR   "Banda en marcha". La pieza debe retirarse del lector; mientras siga ahi
-//                      no se vuelve a leer (doble lectura). Si no se retira en 10 s -> ATASCO.
-//   6. CONFIRMA_SALIDA Transito simulado hasta el IR de salida (TRANSITO_MS).
+//   5. LIBERA_INSPECCION "Banda en marcha". La pieza debe retirarse del lector; mientras siga ahi
+//                      no se vuelve a leer (doble lectura). Si no se retira en ATASCO_MS (5 s) -> ATASCO.
+//   6. CONFIRMA_SALIDA Transito simulado hasta el sensor de salida (TRANSITO_MS).
 //   7.                 Se actualiza el conteo local (guardado en NVS) y se envia PIEZA por UART.
 //   8. RETORNO         La compuerta vuelve al centro y se regresa a ESPERA.
 //   La Raspberry Pi confirma cada PIEZA con ACK; sin ACK el ESP32 reintenta. Si el enlace cae,
@@ -37,18 +38,23 @@
 //   ESP32 -> RPi:
 //     PIEZA,<seq>,<uid|->,<A|B|R>,<OK|SIN_LECTURA|NO_REGISTRADA>,<ciclo_ms>,<reenvio 0|1>
 //     ESTADO,<nombre>                              (en cada cambio de estado)
-//     LATIDO,<pendientes>,<version_tabla>          (cada 1 s)
-//     ALERTA,<codigo>     REINICIO | ATASCO | PIEZAS_JUNTAS | EMERGENCIA | RESTABLECIDO |
-//                         NFC_FALLA | PENDIENTES_PERDIDOS
+//     LATIDO,<pendientes>,<version_tabla>,<ultimo_seq>   (cada 1 s; ultimo_seq = 0 si no hay piezas)
+//     ALERTA,<codigo>[,<detalle>]
+//                         REINICIO | ATASCO | PIEZAS_JUNTAS | EMERGENCIA | RESTABLECIDO |
+//                         RESTABLECER_RECHAZADO | NFC_FALLA | PENDIENTES_PERDIDOS
+//     (el firmware final tambien envia LECTURA, CONTENEDORES y mas alertas: no se simulan aqui)
 //   RPi -> ESP32:
 //     ACK,<seq>
 //     VIVO,<version_tabla>                         (respuesta a cada LATIDO)
 //     SYNC,<version>,<uid>=<cat>;<uid>=<cat>;...   (cuando la version no coincide)
 //     REENVIAR,<seq>                               (la RPi detecto un hueco en la secuencia)
+//     PARO                                         (paro de emergencia pedido desde el panel)
+//     RESTABLECER                                  (salir de ERROR o EMERGENCIA, desde el panel)
 //
 // Comandos por Monitor Serial (USB):
-//   p -> pieza sin etiqueta (simula el IR de inspeccion)   e -> paro de emergencia
-//   r -> restablecer tras ATASCO o EMERGENCIA              s -> estado    t -> tabla local
+//   p -> pieza sin etiqueta (simula el sensor de inspeccion)   e -> paro de emergencia
+//   r -> restablecer tras ATASCO o EMERGENCIA (igual que RESTABLECER por UART)
+//   s -> estado    t -> tabla local
 //   l -> mostrar/ocultar tramas LATIDO y ESTADO
 //
 // Criterios de exito: ver pruebas/integracion_test/README.md
@@ -58,7 +64,7 @@
 #include <Preferences.h>
 #include <esp_arduino_version.h>
 
-// ---- Pines ----
+// ---- Pines (iguales que config.h) ----
 #define SS_PIN     5
 #define RST_PIN    4
 #define SERVO1_PIN 13   // lateral izquierdo
@@ -83,14 +89,14 @@ const int  SENTIDO_IZQ   = +1;     // +1 o -1
 const bool INVERTIR_S1   = false;
 const bool INVERTIR_S2   = false;
 
-// ---- Tiempos (ms) ----
+// ---- Tiempos (ms): los que tambien estan en config.h son iguales que alla ----
 #define SONDEO_NFC_MS        50   // cada cuanto se busca una pieza nueva en ESPERA
 #define LECTURA_NFC_MS     1500   // limite de lectura del documento
 #define SERVO_MS            400   // tiempo para que la compuerta llegue a su posicion
 #define PRESENCIA_MS        100   // cada cuanto se comprueba si la etiqueta sigue en el lector
 #define AUSENCIAS_RETIRO      3   // comprobaciones fallidas seguidas para dar la pieza por retirada
-#define ATASCO_MS         10000   // pieza en el lector mas de este tiempo tras clasificarla -> atasco
-#define TRANSITO_MS        2000   // transito simulado desde el lector hasta el IR de salida
+#define ATASCO_MS          5000   // igual que config.h: pieza en el lector mas de este tiempo tras clasificarla -> atasco
+#define TRANSITO_MS        2000   // transito simulado desde el lector hasta el sensor de salida
 #define RETORNO_CENTRO_MS  1000   // espera antes de regresar la compuerta al centro
 #define LATIDO_MS          1000
 #define ENLACE_TIMEOUT_MS  3000   // sin tramas validas de la RPi -> enlace caido
@@ -130,9 +136,10 @@ Evento pendientes[MAX_PENDIENTES];
 uint32_t secuencia = 0;
 
 // ---------- Estado del ciclo ----------
-// Los nombres coinciden con los que usa el simulador del panel web (web/js/simulador.js)
-enum Estado { ESPERA, LECTURA_NFC, CLASIFICANDO, LIBERA_LECTOR, CONFIRMA_SALIDA, RETORNO, ERROR, EMERGENCIA };
-const char* NOMBRES_ESTADO[] = {"ESPERA", "LECTURA_NFC", "CLASIFICANDO", "LIBERA_LECTOR",
+// Nombres iguales a los de la trama ESTADO del firmware final (banda_clasificadora.ino).
+// Aqui no existen PAUSA ni PAUSA_CONTENEDOR (no hay arranque manual ni contenedores).
+enum Estado { ESPERA, LECTURA_NFC, CLASIFICANDO, LIBERA_INSPECCION, CONFIRMA_SALIDA, RETORNO, ERROR, EMERGENCIA };
+const char* NOMBRES_ESTADO[] = {"ESPERA", "LECTURA_NFC", "CLASIFICANDO", "LIBERA_INSPECCION",
                                 "CONFIRMA_SALIDA", "RETORNO", "ERROR", "EMERGENCIA"};
 
 Estado estado = ESPERA;
@@ -165,6 +172,10 @@ bool enlaceActivo = false;
 unsigned long ultimoLatido = 0;
 uint32_t erroresTrama = 0;
 bool verLatidos = false;
+
+// Se definen mas abajo; procesarTrama() los usa para PARO y RESTABLECER
+void paroEmergencia(const char* origen);
+void restablecer(const char* origen);
 
 // =====================================================================
 // Servo
@@ -219,9 +230,13 @@ void enviarTrama(const char* cuerpo) {
   }
 }
 
-void enviarAlerta(const char* codigo) {
+void enviarAlerta(const char* codigo, const char* detalle = nullptr) {
   char cuerpo[48];
-  snprintf(cuerpo, sizeof(cuerpo), "ALERTA,%s", codigo);
+  if (detalle) {
+    snprintf(cuerpo, sizeof(cuerpo), "ALERTA,%s,%s", codigo, detalle);
+  } else {
+    snprintf(cuerpo, sizeof(cuerpo), "ALERTA,%s", codigo);
+  }
   enviarTrama(cuerpo);
 }
 
@@ -413,6 +428,10 @@ void procesarTrama(char* linea) {
       erroresTrama++;
       Serial.println("  [UART <] SYNC con formato invalido, se conserva la tabla anterior");
     }
+  } else if (strcmp(linea, "PARO") == 0) {
+    paroEmergencia("PANEL");
+  } else if (strcmp(linea, "RESTABLECER") == 0) {
+    restablecer("PANEL");
   } else if (strncmp(linea, "REENVIAR,", 9) == 0) {
     uint32_t seq = strtoul(linea + 9, nullptr, 10);
     Evento* e = buscarPendiente(seq);
@@ -465,7 +484,8 @@ void revisarEnlace() {
   if (millis() - ultimoLatido >= LATIDO_MS) {
     ultimoLatido = millis();
     char cuerpo[48];
-    snprintf(cuerpo, sizeof(cuerpo), "LATIDO,%d,%lu", contarPendientes(), (unsigned long)versionTabla);
+    snprintf(cuerpo, sizeof(cuerpo), "LATIDO,%d,%lu,%lu", contarPendientes(), (unsigned long)versionTabla,
+             (unsigned long)secuencia);
     enviarTrama(cuerpo);
   }
 }
@@ -552,7 +572,7 @@ void registrarEvento() {
   e.ciclo_ms = ciclo;
   e.envios = 0;
 
-  Serial.print("  [IR salida simulado] Paso confirmado. Ciclo: ");
+  Serial.print("  [Salida simulada] Paso confirmado. Ciclo: ");
   Serial.print(ciclo);
   Serial.print(" ms. Evento seq ");
   Serial.print(secuencia);
@@ -569,18 +589,18 @@ void registrarEvento() {
   }
 }
 
-void entrarError(const char* codigo, const char* explicacion) {
+void entrarError(const char* codigo, const char* detalle, const char* explicacion) {
   Serial.print("!! ");
   Serial.print(codigo);
   Serial.print(": ");
   Serial.println(explicacion);
-  Serial.println("!! Banda detenida y compuerta al centro. Retira la pieza y envia 'r' para restablecer.");
+  Serial.println("!! Banda detenida y compuerta al centro. Retira la pieza y envia 'r' (o RESTABLECER por UART).");
   posicionarCompuerta('R');
-  enviarAlerta(codigo);
+  enviarAlerta(codigo, detalle);
   cambiarEstado(ERROR);
 }
 
-// Simula el IR de inspeccion reactivandose mientras la pieza anterior sigue en el ciclo.
+// Simula el sensor de inspeccion reactivandose mientras la pieza anterior sigue en el ciclo.
 void vigilarPiezasJuntas() {
   if (avisoJuntas || millis() - tSondeo < SONDEO_NFC_MS) return;
   tSondeo = millis();
@@ -592,14 +612,14 @@ void vigilarPiezasJuntas() {
   }
 }
 
-// Equivale a que el IR de inspeccion detecte la pieza: se detiene la banda y se lee el NFC.
+// Equivale a que el sensor de inspeccion detecte la pieza: se detiene la banda y se lee el NFC.
 void iniciarPieza(bool conEtiqueta) {
   etiquetaDetectada = conEtiqueta;
   uidPorSeleccionar = conEtiqueta;
   tDeteccion = millis();
   Serial.println();
-  Serial.println(conEtiqueta ? "[Lector] Pieza detectada." : "[IR simulado] Pieza sin etiqueta detectada.");
-  Serial.println("  [Banda] Detenida. Leyendo NFC (maximo 1.5 s)...");
+  Serial.println(conEtiqueta ? "[Lector] Pieza detectada." : "[Inspeccion simulada] Pieza sin etiqueta detectada.");
+  Serial.println("  [Banda] Detenida. Leyendo NFC (maximo LECTURA_NFC_MS = 1.5 s)...");
   cambiarEstado(LECTURA_NFC);
 }
 
@@ -659,23 +679,23 @@ void cicloClasificacion() {
         if (etiquetaDetectada) {
           Serial.println("  Retira la pieza del lector (la banda la llevaria hacia la compuerta)...");
           ausencias = 0;
-          cambiarEstado(LIBERA_LECTOR);
+          cambiarEstado(LIBERA_INSPECCION);
         } else {
           cambiarEstado(CONFIRMA_SALIDA);
         }
       }
       break;
 
-    case LIBERA_LECTOR:
+    case LIBERA_INSPECCION:
       if (millis() - tEstado >= ATASCO_MS) {
-        entrarError("ATASCO", "la pieza no salio del lector.");
+        entrarError("ATASCO", "INSPECCION", "la pieza no salio del lector.");
         break;
       }
       if (millis() - tSondeo >= PRESENCIA_MS) {
         tSondeo = millis();
         ausencias = etiquetaPresente() ? 0 : ausencias + 1;
         if (ausencias >= AUSENCIAS_RETIRO) {
-          Serial.println("  [Lector] Libre. Pieza en transito hacia el IR de salida...");
+          Serial.println("  [Lector] Libre. Pieza en transito hacia el sensor de salida...");
           cambiarEstado(CONFIRMA_SALIDA);
         }
       }
@@ -701,7 +721,7 @@ void cicloClasificacion() {
 
     case ERROR:
     case EMERGENCIA:
-      // Solo se sale con el comando 'r' (ver atenderMonitor)
+      // Solo se sale con 'r' o con RESTABLECER por UART (ver restablecer)
       break;
   }
 }
@@ -727,6 +747,33 @@ void imprimirEstado() {
   Serial.print("  Tramas invalidas: "); Serial.println(erroresTrama);
 }
 
+// Paro de emergencia: 'e' del Monitor Serial (origen MONITOR) o PARO por UART (origen PANEL).
+void paroEmergencia(const char* origen) {
+  if (estado == EMERGENCIA) return;
+  posicionarCompuerta('R');
+  Serial.println();
+  Serial.printf("!! PARO DE EMERGENCIA (%s): banda detenida y compuerta al centro. La pieza en curso no se registra.\n", origen);
+  Serial.println("!! Retira la pieza y envia 'r' (o RESTABLECER por UART).");
+  enviarAlerta("EMERGENCIA", origen);
+  cambiarEstado(EMERGENCIA);
+}
+
+// Restablecer: 'r' del Monitor Serial (origen MONITOR) o RESTABLECER por UART (origen PANEL).
+void restablecer(const char* origen) {
+  if (estado != ERROR && estado != EMERGENCIA) {
+    Serial.println("No hay error que restablecer.");
+    enviarAlerta("RESTABLECER_RECHAZADO", "ESTADO");
+  } else if (nfcOk && etiquetaPresente()) {
+    Serial.println("Sigue habiendo una etiqueta en el lector: retirala primero.");
+    enviarAlerta("RESTABLECER_RECHAZADO", "PIEZA_PRESENTE");
+  } else {
+    Serial.printf(">> Restablecido (%s). Listo para la siguiente pieza.\n", origen);
+    avisoJuntas = false;
+    enviarAlerta("RESTABLECIDO", origen);
+    cambiarEstado(ESPERA);
+  }
+}
+
 void atenderMonitor() {
   if (!Serial.available()) return;
 
@@ -745,27 +792,8 @@ void atenderMonitor() {
         Serial.println("Hay una pieza en curso: espera a que el ciclo regrese a ESPERA.");
       }
       break;
-    case 'e':
-      if (estado == EMERGENCIA) break;
-      posicionarCompuerta('R');
-      Serial.println();
-      Serial.println("!! PARO DE EMERGENCIA: banda detenida y compuerta al centro. La pieza en curso no se registra.");
-      Serial.println("!! Retira la pieza y envia 'r' para restablecer.");
-      enviarAlerta("EMERGENCIA");
-      cambiarEstado(EMERGENCIA);
-      break;
-    case 'r':
-      if (estado != ERROR && estado != EMERGENCIA) {
-        Serial.println("No hay error que restablecer.");
-      } else if (nfcOk && etiquetaPresente()) {
-        Serial.println("Sigue habiendo una etiqueta en el lector: retirala primero.");
-      } else {
-        Serial.println(">> Restablecido. Listo para la siguiente pieza.");
-        avisoJuntas = false;
-        enviarAlerta("RESTABLECIDO");
-        cambiarEstado(ESPERA);
-      }
-      break;
+    case 'e': paroEmergencia("MONITOR"); break;
+    case 'r': restablecer("MONITOR"); break;
   }
 }
 
@@ -825,7 +853,7 @@ void setup() {
     enviarAlerta("NFC_FALLA");
   }
 
-  enviarAlerta("REINICIO");
+  enviarAlerta("REINICIO", "PRUEBA");
   cambiarEstado(ESPERA);
 
   Serial.println();
