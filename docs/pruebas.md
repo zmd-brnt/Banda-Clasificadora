@@ -14,10 +14,9 @@ Cableado de cada módulo: [hardware.md](hardware.md). Todos los sketches usan el
 | 3 | RC522 | [`nfc_test`](../pruebas/nfc_test/nfc_test.ino) | Versión del chip `0x91` o `0x92`; el mismo UID en cada lectura; UID de 7 bytes con las NTAG213 |
 | 4 | HC-SR04 (2) | [`ultrasonico_test`](../pruebas/ultrasonico_test/ultrasonico_test.ino). **Antes de conectar `Echo`, mide el divisor con multímetro** | `Echo` llega al ESP32 a 3.3 V o menos; distancia estable con la banda libre; cambia claramente al pasar la pieza real; un sensor no capta al otro. Los modos `m`, `c`, `x` y `e` miden, calibran umbrales, prueban interferencia y recorren los estados del objeto |
 | 5 | Motor y TB6612 | [`motor_test`](../pruebas/motor_test/motor_test.ino) | El motor gira hacia adelante y cambia de velocidad; si gira al revés se intercambian AO1 y AO2; el ESP32 no se reinicia. Sirve para elegir `PWM_BANDA_PCT` |
-| 6 | LEDs y buzzer | [`indicadores_test`](../pruebas/indicadores_test/indicadores_test.ino) | Cada LED enciende con su comando; con `b` el buzzer suena continuo (si solo hace clic, es pasivo y el firmware asume activo) |
-| 7 | UART con la Pi | [`uart_test`](../pruebas/uart_test/esp32_uart_test/esp32_uart_test.ino) y [`rpi_uart_test.py`](../pruebas/uart_test/rpi/rpi_uart_test.py) | Se intercambian `LATIDO` y `VIVO` con checksum correcto durante 5 minutos sin errores |
-| 8 | RC522, servos y UART juntos | [`integracion_test`](../pruebas/integracion_test/README.md) | Los casos de su README |
-| 9 | Todo junto | [`firmware/banda_clasificadora`](../firmware/README.md) | El ESP32 no se reinicia con servo y motor moviéndose a la vez y el RC522 sigue leyendo; el comando `s` del Monitor Serial muestra el estado. Si falla, mide el voltaje en `VIN` mientras arranca el motor |
+| 6 | UART con la Pi | [`uart_test`](../pruebas/uart_test/esp32_uart_test/esp32_uart_test.ino) y [`rpi_uart_test.py`](../pruebas/uart_test/rpi/rpi_uart_test.py) | Se intercambian `LATIDO` y `VIVO` con checksum correcto durante 5 minutos sin errores |
+| 7 | RC522, servos y UART juntos | [`integracion_test`](../pruebas/integracion_test/README.md) | Los casos de su README |
+| 8 | Todo junto | [`firmware/banda_clasificadora`](../firmware/README.md) | El ESP32 no se reinicia con servo y motor moviéndose a la vez y el RC522 sigue leyendo; el comando `s` del Monitor Serial muestra el estado. Si falla, mide el voltaje en `VIN` mientras arranca el motor |
 
 Las pruebas del sistema completo (50 ciclos con piezas A, B y sin etiqueta, atasco, etiqueta ausente, corte de alimentación y desconexión de la Pi) usan el historial en CSV del panel como evidencia. La lista para la presentación está en [demo.md](demo.md).
 

@@ -23,7 +23,7 @@ Con el Arduino IDE abre `banda_clasificadora/banda_clasificadora.ino` y carga. C
 
 ## 2. Uso
 
-Al encender, el ESP32 queda en `PAUSA` (LED amarillo, banda detenida). Pulsa **Arrancar** en el panel ([docs/panel-web.md](../docs/panel-web.md)) o `r` en el Monitor Serial. No hay botones físicos: el arranque, el restablecimiento y el paro de emergencia llegan por UART (`RESTABLECER`, `PARO`) o por el Monitor Serial.
+Al encender, el ESP32 queda en `PAUSA` (banda detenida). Pulsa **Arrancar** en el panel ([docs/panel-web.md](../docs/panel-web.md)) o `r` en el Monitor Serial. No hay botones físicos: el arranque, el restablecimiento y el paro de emergencia llegan por UART (`RESTABLECER`, `PARO`) o por el Monitor Serial.
 
 Monitor Serial a 115200 baudios (escribe la letra y Enter):
 
@@ -59,7 +59,7 @@ Con `MODO_SOLO_ESP32` en 1 en `config.h` el firmware no transmite nada por UART 
 | `deteccion.*` | Distancia y filtro de presencia | Sí |
 | `ultrasonico.*` | Dos HC-SR04 medidos por turnos, con interrupciones | No |
 | `actuadores.*` | Motor (PWMA) y compuerta doble (GPIO13 y GPIO12) | No |
-| `interfaz.*` | Driver STBY, LEDs y buzzer activo | No |
+| `interfaz.*` | Driver STBY | No |
 | `nfc.*` | RC522 | No |
 | `enlace.*` | UART: envío, recepción, latido y reintentos | No |
 

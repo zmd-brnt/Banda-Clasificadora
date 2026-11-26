@@ -20,7 +20,6 @@ SKETCHES = [
     "pruebas/ultrasonico_test/ultrasonico_test.ino",
     "pruebas/servo_test/servo_test.ino",
     "pruebas/motor_test/motor_test.ino",
-    "pruebas/indicadores_test/indicadores_test.ino",
     "pruebas/nfc_test/nfc_test.ino",
     "pruebas/uart_test/esp32_uart_test/esp32_uart_test.ino",
 ]
@@ -33,8 +32,6 @@ ALIAS = {
     "SERVO1_PIN": "PIN_SERVO1", "SERVO2_PIN": "PIN_SERVO2",
     "UART2_TX": "PIN_UART_TX", "UART2_RX": "PIN_UART_RX", "BAUD_RATE": "UART_BAUD",
     "PIN_PWMA": "PIN_MOTOR_PWMA",
-    "LED_VERDE": "PIN_LED_VERDE", "LED_AMARILLO": "PIN_LED_AMARILLO", "LED_ROJO": "PIN_LED_ROJO",
-    "BUZZER": "PIN_BUZZER",
     "PWM_FREQ": "SERVO_FREQ", "PWM_RESOL": "SERVO_RESOL",
     "PWM_CHANNEL1": "SERVO_CANAL1", "PWM_CHANNEL2": "SERVO_CANAL2",
     "CANAL_S1": "SERVO_CANAL1", "CANAL_S2": "SERVO_CANAL2",

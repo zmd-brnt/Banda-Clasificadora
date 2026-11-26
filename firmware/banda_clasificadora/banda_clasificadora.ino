@@ -18,7 +18,7 @@
 //   deteccion.*    distancia y filtro de presencia (logica pura, probada)
 //   ultrasonico.*  dos HC-SR04 con interrupciones
 //   actuadores.*   motor (TB6612) y compuerta (servo)
-//   interfaz.*     driver STBY, LEDs, buzzer
+//   interfaz.*     driver STBY
 //   nfc.*          RC522
 //   enlace.*       UART con la Raspberry Pi
 //
@@ -60,7 +60,6 @@ Ultrasonicos sensores;
 Motor motor;
 Compuerta compuerta;
 DriverMotor driver;
-Avisos avisos;
 LectorNfc nfc;
 Enlace enlace;
 TablaLocal tabla;
@@ -110,18 +109,10 @@ void guardarContadores() {
 // Se llama solo al AGREGAR un evento a la cola (no al recibir su ACK; ver enlace.cpp).
 void guardarPendientes() { prefs.putBytes("pend", enlace.cola().datos(), ColaPendientes::tamDatos()); }
 
-// Verde = operacion normal, amarillo = espera/pausa, rojo = error o emergencia.
-void ledsSegunEstado() {
-  bool rojo = estado == ERROR || estado == EMERGENCIA;
-  bool amarillo = estado == PAUSA || estado == PAUSA_CONTENEDOR;
-  avisos.leds(!rojo && !amarillo, amarillo, rojo);
-}
-
 void cambiarEstado(Estado nuevo) {
   estado = nuevo;
   tEstado = millis();
   enlace.estado(NOMBRE_ESTADO[nuevo]);
-  ledsSegunEstado();
 }
 
 // Guarda la tabla local en NVS con el mismo formato que SYNC: "<version>,<uid>=<cat>;..."
@@ -143,7 +134,6 @@ void enviarContenedores() { enlace.contenedores(contenido, capacidad); }
 void entrarEmergencia(const char* origen) {
   motor.detener();          // paro por software (panel web o Monitor Serial): PWM = 0
   compuerta.posicionar('R');
-  avisos.buzzer(BUZZER_INTERMITENTE);
   Serial.printf("\n!! PARO DE EMERGENCIA (%s): banda detenida y compuerta al centro.\n", origen);
   Serial.println("!! La pieza en curso NO se registra. Pulsa Arrancar en el panel o 'r' en el Monitor Serial.");
   enlace.alerta("EMERGENCIA", origen);
@@ -153,7 +143,6 @@ void entrarEmergencia(const char* origen) {
 void entrarError(const char* codigo, const char* detalle, const char* explicacion) {
   motor.detener();
   compuerta.posicionar('R');
-  avisos.buzzer(BUZZER_INTERMITENTE);
   Serial.printf("\n!! %s: %s\n", codigo, explicacion);
   Serial.println("!! Banda detenida. Retira la pieza. Pulsa Arrancar en el panel o 'r' en el Monitor Serial.");
   enlace.alerta(codigo, detalle);
@@ -176,11 +165,9 @@ void restablecer(const char* origen) {
     case EMERGENCIA:
       if (sensores.presente(SENSOR_INSPECCION) || sensores.presente(SENSOR_SALIDA)) {
         Serial.println("Todavia hay una pieza frente a un sensor: retirala primero.");
-        avisos.buzzer(BUZZER_CORTO);
         enlace.alerta("RESTABLECER_RECHAZADO", "PIEZA_PRESENTE");
         return;
       }
-      avisos.buzzer(BUZZER_APAGADO);
       compuerta.posicionar('R');
       enlace.alerta("RESTABLECIDO", origen);
       Serial.printf(">> Restablecido (%s): banda en marcha.\n", origen);
@@ -280,7 +267,6 @@ void vigilarPiezasJuntas() {
   avisoJuntas = true;
   Serial.println("  ADVERTENCIA: llego otra pieza antes de terminar la anterior (piezas muy juntas).");
   enlace.alerta("PIEZAS_JUNTAS");
-  avisos.buzzer(BUZZER_CORTO);
 }
 
 void cicloClasificacion() {
@@ -348,7 +334,6 @@ void cicloClasificacion() {
         Serial.printf("  Contenedor %c lleno (%u/%u): banda en pausa hasta vaciarlo.\n", categoriaActual,
                       contenido[i], capacidad[i]);
         enlace.alerta("CONTENEDOR_LLENO", det);
-        avisos.buzzer(BUZZER_DOBLE);
         cambiarEstado(PAUSA_CONTENEDOR);
       } else {
         iniciarClasificacion();
@@ -581,7 +566,6 @@ void setup() {
   // Primero lo que mueve cosas, en estado seguro
   motor.begin();          // PWM = 0
   compuerta.begin();      // centro
-  avisos.begin();
   driver.begin();         // habilita STBY: el motor sigue parado porque PWM = 0
   delay(200);
 
@@ -625,7 +609,6 @@ void loop() {
 
   cicloClasificacion();
 
-  avisos.actualizar();
   atenderMonitor();
   sondearEtiquetas();
   mostrarDistancias();

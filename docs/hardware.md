@@ -14,7 +14,6 @@ Componentes, alimentación, pines y cableado del prototipo. Los pines salen de [
 | Sensores de presencia | 2 × HC-SR04 | Inspección y salida; `Echo` de 5 V con divisor de voltaje |
 | Compuerta | 2 × servo SG90 | Uno en cada lateral de la banda |
 | Banda | Motor TT con driver TB6612FNG | Solo avanza (AIN1 y AIN2 fijos por cableado) |
-| Indicadores | 3 LED (verde, amarillo, rojo) y buzzer activo | El buzzer va por un transistor NPN |
 | Alimentación | Fuente de 5 V y 3 A para el ESP32 y los actuadores; fuente de 5 V y 2.5 A para la Pi | |
 
 No hay pantalla ni botones físicos: el arranque, el restablecimiento y el paro de emergencia se piden desde el panel web ([panel-web.md](panel-web.md)) o con el Monitor Serial del ESP32.
@@ -69,14 +68,10 @@ Consumo estimado en el peor caso: unos 2.7 A (servos con picos de ~650 mA cada u
 | 12 | `PIN_SERVO2` | Servo 2 (lateral derecho), señal | Pin de arranque: si estuviera en ALTO al encender, el ESP32 no arranca |
 | 26 | `PIN_MOTOR_PWMA` | TB6612 PWMA | Velocidad de la banda |
 | 25 | `PIN_STBY` | TB6612 STBY | ALTO habilita el driver. Va directo, sin botón |
-| 32 | `PIN_LED_VERDE` | LED verde | |
-| 33 | `PIN_LED_AMARILLO` | LED amarillo | |
-| 2 | `PIN_LED_ROJO` | LED rojo | Es también el LED azul de la placa |
-| 15 | `PIN_BUZZER` | Buzzer, vía transistor NPN | Pin de arranque: en BAJO solo silencia el log de arranque |
 | 17 | `PIN_UART_TX` | Raspberry Pi RXD (pin 10) | UART2 a 115200 baudios |
 | 16 | `PIN_UART_RX` | Raspberry Pi TXD (pin 8) | UART2 |
 
-Libres: GPIO21, GPIO22, GPIO36 y GPIO39. No uses GPIO6 a GPIO11 (flash), GPIO1 y GPIO3 (USB serie) ni GPIO0 (BOOT).
+Libres: GPIO2, GPIO15, GPIO21, GPIO22, GPIO32, GPIO33, GPIO36 y GPIO39 (GPIO2 y GPIO15 son pines de arranque). No uses GPIO6 a GPIO11 (flash), GPIO1 y GPIO3 (USB serie) ni GPIO0 (BOOT).
 
 ## 4. Raspberry Pi
 
@@ -161,37 +156,6 @@ Monta los dos servos con el eje hacia el mismo lado; si uno queda al revés se c
 
 Con AIN1 en ALTO y AIN2 en BAJO fijos, la banda solo avanza y el firmware solo controla `PWMA` (`PWM_BANDA_PCT` = 60 %, `[PROVISIONAL]`) y `STBY`. Si la banda avanza al revés, intercambia AO1 y AO2 en el motor: ya no se corrige en código. VM mínimo del TB6612: 4.5 V; si la fuente cae por debajo al moverse un servo, el driver se apaga.
 
-### LEDs y buzzer
-
-```
-GPIO32 ──[330 Ω]──►|── GND      LED verde
-GPIO33 ──[330 Ω]──►|── GND      LED amarillo
-GPIO2  ──[330 Ω]──►|── GND      LED rojo
-
-                 +5 V (rama lógica)
-                   │
-                [BUZZER activo]  (+ arriba, − abajo)
-                   │
-GPIO15 ──[1 kΩ]── B  NPN (2N2222 o BC547)
-                   C ── terminal − del buzzer
-                   E ── GND
-```
-
-Si el buzzer es magnético, agrega un diodo 1N4148 en paralelo (cátodo hacia +5 V). El orden de E, B y C cambia entre el 2N2222 y el BC547: revisa la hoja de datos. Qué indica cada color y cada patrón de pitidos: [maquina-de-estados.md](maquina-de-estados.md).
-
 ## 6. Paro de emergencia
 
 No hay botón físico. El paro se pide desde el panel (comando `PARO`) o con la tecla `e` del Monitor Serial: el firmware pone el PWM del motor en 0 y lleva la compuerta al centro. **Limitación:** si el programa se traba, el motor no se corta por hardware; el watchdog reinicia el ESP32 en unos 5 s. Para detener la banda de inmediato, desconecta la alimentación de potencia.
-
-## 7. Material
-
-| Material | Cantidad |
-| --- | --- |
-| Resistencias de 330 Ω | 3 |
-| Resistencias de 1 kΩ | 3 (buzzer y divisores) |
-| Resistencias de 2 kΩ, o 2 de 1 kΩ en serie cada una | 2 |
-| Transistor NPN 2N2222 o BC547 | 1 |
-| Capacitor electrolítico de 470 a 1000 µF, 16 V o más | 1 |
-| Capacitores cerámicos de 100 nF | 1 a 2 |
-| Diodo 1N4148 (solo con buzzer magnético) | 1 |
-| Bornera o regleta para la fuente | 1 |

@@ -88,21 +88,11 @@ Todos viven en [`config.h`](../firmware/banda_clasificadora/config.h). Los marca
 
 Sin cambiar de estado, el ESP32 envía una alerta cuando:
 
-- llega otra pieza a inspección mientras la anterior no ha terminado (`PIEZAS_JUNTAS`, en `CONFIRMA_SALIDA` y `RETORNO`; además suena un pitido corto);
+- llega otra pieza a inspección mientras la anterior no ha terminado (`PIEZAS_JUNTAS`, en `CONFIRMA_SALIDA` y `RETORNO`);
 - hay una pieza en la salida sin haber pasado por inspección, en `ESPERA` (`SALIDA_INESPERADA`; no se registra).
 
 Cada alerta con su significado: [protocolo-uart.md](protocolo-uart.md).
 
-## 6. Indicadores locales
-
-| Estado | LED | Buzzer |
-| --- | --- | --- |
-| `PAUSA`, `PAUSA_CONTENEDOR` | Amarillo | Doble al entrar en `PAUSA_CONTENEDOR` |
-| `ESPERA` a `RETORNO` | Verde | Corto en `PIEZAS_JUNTAS` |
-| `ERROR`, `EMERGENCIA` | Rojo | Intermitente hasta restablecer |
-
-Un `RESTABLECER` rechazado por pieza presente suena corto. Los pitidos duran `BUZZER_PULSO_MS` (120 ms) y el intermitente suena `BUZZER_ENCENDIDO_MS` (300 ms) cada `BUZZER_PERIODO_MS` (800 ms).
-
-## 7. Memoria no volátil
+## 6. Memoria no volátil
 
 El ESP32 guarda en NVS: el último `seq`, los conteos A/B/R y de piezas sin lectura, el contenido y la capacidad de cada contenedor, la tabla local y la cola de eventos sin ACK. Sobreviven a un reinicio o a un corte de energía. Tras reiniciar, el ESP32 siempre vuelve a `PAUSA`.

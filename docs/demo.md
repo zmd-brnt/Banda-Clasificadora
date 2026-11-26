@@ -13,7 +13,7 @@ Para el día de la presentación, con el sistema montado y el hardware real. Mar
 
 - [ ] 1. Revisa el cableado de [hardware.md](hardware.md): tierra común, divisores de `Echo`, capacitor junto a los servos.
 - [ ] 2. Enciende la **Raspberry Pi** y espera a que arranque (cerca de un minuto). El servicio `banda` inicia solo; compruébalo con `systemctl status banda` (debe decir `active (running)`).
-- [ ] 3. Enciende la fuente de 5 V del **ESP32 y los actuadores**. El ESP32 arranca en `PAUSA`: LED amarillo y banda detenida.
+- [ ] 3. Enciende la fuente de 5 V del **ESP32 y los actuadores**. El ESP32 arranca en `PAUSA` con la banda detenida.
 
 El orden recomendado hace que la Pi esté lista para sincronizar la tabla en cuanto el ESP32 conecte, pero no es obligatorio: el enlace se recupera solo en cualquier orden.
 
@@ -32,7 +32,7 @@ El orden recomendado hace que la Pi esté lista para sincronizar la tabla en cua
 
 - [ ] **Registrar etiquetas.** Con el botón **Arrancar** la banda se pone en marcha. Pasa cada pieza por el lector: la primera vez irá a Rechazo (sin registro). En operación pulsa **Usar UID de la última lectura**, escribe el nombre, elige el contenedor y pulsa **Registrar etiqueta**. La tabla se envía sola al ESP32 y aparece la alerta `Tabla local del ESP32 actualizada`. Repite para cada pieza del contenedor A y del B.
 - [ ] **Una pieza por contenedor.** Pasa una pieza A: la compuerta gira a la izquierda y la pieza cae en el contenedor A; el contador del contenedor sube y la presentación muestra su nombre. Repite con una B (derecha) y con una sin registrar (de frente, Rechazo). Cada pieza debe aparecer en el historial.
-- [ ] **Paro de emergencia.** Con la banda en marcha pulsa **Paro de emergencia** y confirma: la banda se detiene, la compuerta va al centro, el LED rojo se enciende y suena el buzzer. Pulsa **Restablecer** (sin ninguna pieza frente a los sensores) y la banda vuelve a `Esperando pieza`.
+- [ ] **Paro de emergencia.** Con la banda en marcha pulsa **Paro de emergencia** y confirma: la banda se detiene, la compuerta va al centro y el panel muestra la emergencia. Pulsa **Restablecer** (sin ninguna pieza frente a los sensores) y la banda vuelve a `Esperando pieza`.
 - [ ] **Contenedor lleno.** Si hay tiempo, baja la capacidad de un contenedor (**Cambiar capacidad**) hasta que se llene: la banda se detiene con el aviso de contenedor lleno; **Vaciar <categoría>** la libera.
 - [ ] Deja todo en `Esperando pieza` o `Pausa`, con los contenedores vaciados, y vuelve a revisar el enlace.
 

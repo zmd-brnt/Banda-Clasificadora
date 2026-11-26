@@ -35,12 +35,6 @@
 // GPIO36 libre: ya no hay boton fisico. Arrancar y restablecer se hacen desde el panel
 // (comando RESTABLECER) o con 'r' en el Monitor Serial.
 
-// LEDs y buzzer (buzzer ACTIVO, a traves de transistor NPN)
-#define PIN_LED_VERDE    32
-#define PIN_LED_AMARILLO 33
-#define PIN_LED_ROJO     2
-#define PIN_BUZZER       15
-
 // UART2 hacia la Raspberry Pi
 #define PIN_UART_TX      17
 #define PIN_UART_RX      16
@@ -103,10 +97,3 @@
 #define GIRO_PRUEBA_MS         1500  // modo solo ESP32: la compuerta de prueba vuelve al centro
 #define MISMA_ETIQUETA_MS      800   // modo solo ESP32: misma etiqueta frente al lector = una sola
 #define DISTANCIAS_MS          500   // periodo de la tecla 'd' del Monitor Serial
-
-// ---------------------------------------------------------------- Interfaz local (buzzer)
-#define BUZZER_PULSO_MS        120   // duracion de cada pitido (corto y doble)
-#define BUZZER_DOBLE_INICIO_MS 240   // inicio del segundo pitido del patron doble
-#define BUZZER_DOBLE_FIN_MS    360   // fin del patron doble
-#define BUZZER_PERIODO_MS      800   // periodo del patron intermitente
-#define BUZZER_ENCENDIDO_MS    300   // tiempo sonando dentro de cada periodo intermitente
