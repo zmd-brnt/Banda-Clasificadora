@@ -78,10 +78,37 @@ class TestServidor(unittest.TestCase):
         self.assertIn(protocolo.trama("VACIADO,A"), self.enviado)
         codigo, _ = self.pedir("POST", "/api/comando", {"cmd": "VACIADO", "categoria": "Z"})
         self.assertEqual(codigo, 400)
-        req = urllib.request.Request(self.base + "/api/comando", data=b"no es json", method="POST")
+        req = urllib.request.Request(self.base + "/api/comando", data=b"no es json", method="POST",
+                                     headers={"Content-Type": "application/json"})
         with self.assertRaises(urllib.error.HTTPError) as e:
             urllib.request.urlopen(req, timeout=5)
         self.assertEqual(e.exception.code, 400)
+
+    def test_post_sin_application_json_es_415(self):
+        # Un <form enctype="text/plain"> de otra pagina no debe poder mandar comandos (CSRF).
+        for tipo in ("text/plain", None):
+            with self.subTest(tipo=tipo):
+                cabeceras = {"Content-Type": tipo} if tipo else {}
+                req = urllib.request.Request(self.base + "/api/comando", data=b'{"cmd":"RESTABLECER"}',
+                                             method="POST", headers=cabeceras)
+                with self.assertRaises(urllib.error.HTTPError) as e:
+                    urllib.request.urlopen(req, timeout=5)
+                self.assertEqual(e.exception.code, 415)
+        self.assertEqual(self.enviado, [])
+
+    def test_content_length_no_ascii(self):
+        s, r = self._crudo("DELETE /api/etiquetas/X HTTP/1.1\r\nHost: x\r\nContent-Length: \u00b2\r\n\r\n"
+                           .encode("latin-1"))
+        s.close()
+        self.assertTrue(r.startswith(b"HTTP/1.1 400"), r)
+
+    def test_ruta_con_nul_es_404(self):
+        s, r = self._crudo(b"GET /%00 HTTP/1.1\r\nHost: x\r\n\r\n")
+        s.close()
+        self.assertTrue(r.startswith(b"HTTP/1.1 404"), r)
+        s, r = self._crudo(b"GET /index.html\x00 HTTP/1.1\r\nHost: x\r\n\r\n")
+        s.close()
+        self.assertTrue(r.startswith(b"HTTP/1.1 404"), r)
 
     def _crudo(self, peticion, esperar=2.0):
         s = socket.create_connection(("127.0.0.1", self.srv.server_address[1]), timeout=esperar)
@@ -92,17 +119,17 @@ class TestServidor(unittest.TestCase):
             return s, b""
 
     def test_content_length_negativo(self):
-        s, r = self._crudo(b"POST /api/comando HTTP/1.1\r\nHost: x\r\nContent-Length: -1\r\n\r\n")
+        s, r = self._crudo(b"POST /api/comando HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\nContent-Length: -1\r\n\r\n")
         s.close()
         self.assertTrue(r.startswith(b"HTTP/1.1 400"), r)
 
     def test_content_length_no_numerico(self):
-        s, r = self._crudo(b"POST /api/comando HTTP/1.1\r\nHost: x\r\nContent-Length: abc\r\n\r\n")
+        s, r = self._crudo(b"POST /api/comando HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\nContent-Length: abc\r\n\r\n")
         s.close()
         self.assertTrue(r.startswith(b"HTTP/1.1 400"), r)
 
     def test_cuerpo_demasiado_grande(self):
-        s, r = self._crudo(b"POST /api/comando HTTP/1.1\r\nHost: x\r\nContent-Length: 70000\r\n\r\n")
+        s, r = self._crudo(b"POST /api/comando HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\nContent-Length: 70000\r\n\r\n")
         s.close()
         self.assertTrue(r.startswith(b"HTTP/1.1 413"), r)
 

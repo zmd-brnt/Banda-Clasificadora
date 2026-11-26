@@ -48,7 +48,7 @@ Todas las rutas las atiende [`rpi/banda/servidor.py`](../rpi/banda/servidor.py).
 | `DELETE /api/etiquetas/<uid>` | Elimina la etiqueta y envía `SYNC` |
 | `POST /api/alertas/reconocer` | Marca todas las alertas como reconocidas |
 
-Ejemplos de `POST /api/comando`: `{"cmd":"RESTABLECER"}`, `{"cmd":"PARO"}`, `{"cmd":"VACIADO","categoria":"A"}`, `{"cmd":"CAPACIDAD","categoria":"A","capacidad":20}`. La respuesta es `{"ok": true, "mensaje": "enviado"}`; si el enlace está caído el mensaje avisa que el comando puede no llegar, y si el comando es inválido responde 400. Los cuerpos admiten hasta 64 KiB.
+Ejemplos de `POST /api/comando`: `{"cmd":"RESTABLECER"}`, `{"cmd":"PARO"}`, `{"cmd":"VACIADO","categoria":"A"}`, `{"cmd":"CAPACIDAD","categoria":"A","capacidad":20}`. La respuesta es `{"ok": true, "mensaje": "enviado"}`; si el enlace está caído el mensaje avisa que el comando puede no llegar, y si el comando es inválido responde 400. Los cuerpos admiten hasta 64 KiB. Todo `POST` debe llevar `Content-Type: application/json`; con otro tipo (o sin él) el servidor responde 415 sin leer el cuerpo, para que un formulario de otra página no pueda mandar comandos.
 
 ### Instantánea (`/api/estado`)
 

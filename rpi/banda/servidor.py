@@ -59,7 +59,7 @@ def crear_servidor(direccion, puerto, supervisor, carpeta_web):
         def _largo_cuerpo(self):
             """Largo declarado del cuerpo; ErrorCuerpo(400/413) si es invalido o excesivo."""
             crudo = (self.headers.get("Content-Length") or "0").strip()
-            if not crudo.isdigit():
+            if not (crudo.isascii() and crudo.isdigit()):
                 raise ErrorCuerpo(400, "Content-Length invalido")
             largo = int(crudo)
             if largo > MAX_CUERPO:
@@ -75,6 +75,9 @@ def crear_servidor(direccion, puerto, supervisor, carpeta_web):
 
         def _archivo(self, ruta):
             relativa = unquote(ruta).lstrip("/") or "index.html"
+            if "\x00" in relativa:
+                self._json(404, {"error": "no encontrado"})
+                return
             completa = os.path.realpath(os.path.join(carpeta_web, relativa))
             if not completa.startswith(carpeta_web + os.sep) or not os.path.isfile(completa):
                 self._json(404, {"error": "no encontrado"})
@@ -148,6 +151,12 @@ def crear_servidor(direccion, puerto, supervisor, carpeta_web):
 
         def do_POST(self):
             ruta = urlparse(self.path).path
+            # Solo application/json: un <form enctype="text/plain"> de otra pagina no puede mandar
+            # ese tipo sin un preflight CORS, asi que no puede disparar comandos (CSRF).
+            if self.headers.get_content_type() != "application/json":
+                self.close_connection = True   # el cuerpo no se leyo
+                self._json(415, {"ok": False, "error": "se requiere Content-Type: application/json"})
+                return
             try:
                 datos = self._leer_json()
             except ErrorCuerpo as e:
