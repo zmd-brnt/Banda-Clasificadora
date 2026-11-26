@@ -31,7 +31,7 @@
 
   /* --muted no llega a 4.5:1 como texto: variantes para leer texto secundario */
   --muted-texto: #665E54;      /* sobre --bg, 4.7:1 */
-  --muted-en-panel: #A89E91;   /* sobre --panel, 5.9:1 */
+  --muted-en-panel: #A89E91;   /* sobre --panel, 5.7:1 */
 
   --sombra: 0 6px 18px rgba(42, 37, 34, 0.28);
 
