@@ -158,7 +158,7 @@ class Supervisor:
         self._solicitados.discard(seq)
         ts = ahora_ms()
         pa = self.pieza_actual
-        if pa is not None and (p["uid"] is None or pa["uid"] == p["uid"]):
+        if pa is not None and not p["reenvio"] and (p["uid"] is None or pa["uid"] == p["uid"]):
             self.pieza_actual = None
         self.db.guardar_pieza(epoca, p, ts, tardio)
         self.stats["piezas"] += 1
@@ -196,8 +196,9 @@ class Supervisor:
         self.publicar({"tipo": "LECTURA", **lectura})
 
     def _estado(self, m, ahora):
+        if m["estado"] != self.estado_esp32:   # el ESP32 reenvia ESTADO al reconectar: no reinicia el cronometro
+            self.estado_desde = ahora_ms()
         self.estado_esp32 = m["estado"]
-        self.estado_desde = ahora_ms()
         if m["estado"] in ("ESPERA", "PAUSA", "ERROR", "EMERGENCIA"):
             self.pieza_actual = None
         self.publicar({"tipo": "ESTADO", "estado": m["estado"], "desde": self.estado_desde})
@@ -244,7 +245,7 @@ class Supervisor:
         if not ok:
             return False, "no se pudo escribir en el puerto serie"
         if not self.enlace_ok:
-            return True, "enviado, pero el enlace con el ESP32 esta caido: puede no llegar"
+            return True, "enviado, pero el enlace con el ESP32 está caído: puede no llegar"
         return True, "enviado"
 
     def etiquetas_cambiaron(self):

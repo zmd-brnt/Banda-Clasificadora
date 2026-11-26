@@ -55,6 +55,20 @@ class TestSupervisorPanel(unittest.TestCase):
         self.rx(f"PIEZA,1,{UID},A,OK,1200,0")
         self.assertIsNone(self.sup.instantanea()["pieza_actual"])
 
+    def test_pieza_reenviada_tardia_no_limpia_pieza_actual(self):
+        self.rx(f"LECTURA,{UID},A,OK")
+        self.rx(f"PIEZA,1,{UID},A,OK,1200,1")
+        self.assertIsNotNone(self.sup.instantanea()["pieza_actual"])
+
+    def test_estado_reenviado_no_reinicia_estado_desde(self):
+        self.rx("ESTADO,MARCHA")
+        desde = self.sup.estado_desde
+        self.sup.estado_desde = desde - 5000
+        self.rx("ESTADO,MARCHA")
+        self.assertEqual(self.sup.estado_desde, desde - 5000)
+        self.rx("ESTADO,PAUSA")
+        self.assertGreater(self.sup.estado_desde, desde - 5000)
+
     def test_pieza_de_otro_uid_no_limpia(self):
         self.rx(f"LECTURA,{UID},A,OK")
         self.rx("PIEZA,1,04B31FB26C8000,B,OK,1200,0")
