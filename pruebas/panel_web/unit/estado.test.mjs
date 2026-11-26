@@ -29,6 +29,13 @@ test("PIEZA de otro uid no limpia piezaActual", () => {
   assert.equal(m.piezaActual.uid, "AA");
 });
 
+test("PIEZA reenviada del mismo uid no limpia piezaActual", () => {
+  let m = aplicarEvento(crearModelo(), { tipo: "LECTURA", uid: "AA", categoria: "A", ts: 2 });
+  m = aplicarEvento(m, { tipo: "PIEZA", seq: 2, uid: "AA", categoria: "A", reenvio: 1, tardio: true, ts: 3 });
+  assert.equal(m.piezaActual.uid, "AA");
+  assert.equal(m.piezas[0].seq, 2);
+});
+
 test("piezas se limita a 50", () => {
   let m = crearModelo();
   for (let i = 1; i <= 60; i++) m = aplicarEvento(m, { tipo: "PIEZA", seq: i, uid: "U", categoria: "A", ts: i });

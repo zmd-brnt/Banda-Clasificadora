@@ -39,6 +39,9 @@ function avisar(texto, error = false) {
 }
 
 function confirmar(titulo, texto, botonOk) {
+  // Antes de abrir, se cierra cualquier dialogo abierto (la confirmacion anterior se resuelve como
+  // cancelada): showModal() sobre uno ya abierto lanza error y dejaria el paro inerte.
+  for (const abierto of document.querySelectorAll("dialog[open]")) abierto.close("cancelar");
   const d = $("dialogo");
   $("dlg-titulo").textContent = titulo;
   $("dlg-texto").textContent = texto;

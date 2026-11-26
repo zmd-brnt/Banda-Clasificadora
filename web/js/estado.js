@@ -77,7 +77,7 @@ export function aplicarEvento(modelo, ev) {
     case "PIEZA": {
       const { tipo, ...pieza } = ev;
       const pa = modelo.piezaActual;
-      const limpia = pa && (ev.uid == null || pa.uid === ev.uid);
+      const limpia = pa && !ev.reenvio && (ev.uid == null || pa.uid === ev.uid);
       return {
         ...modelo,
         piezaActual: limpia ? null : pa,
