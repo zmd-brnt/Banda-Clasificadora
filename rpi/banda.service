@@ -1,0 +1,16 @@
+# Unidad de systemd: arranca el supervisor al encender la Raspberry Pi, con el panel nuevo (web2).
+# Es la que esta instalada en la Pi del equipo (usuario enbebidas). Si clonas el repositorio en otra
+# ruta o con otro usuario, ajusta User y las rutas. Ver rpi/README.md §2.
+[Unit]
+Description=Supervisor de la banda clasificadora
+After=network.target
+
+[Service]
+User=enbebidas
+WorkingDirectory=/home/enbebidas/proyecto/Banda-Clasificadora/rpi
+ExecStart=/usr/bin/python3 /home/enbebidas/proyecto/Banda-Clasificadora/rpi/servidor.py --web ../web2
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
