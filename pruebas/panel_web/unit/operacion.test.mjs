@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { crearModelo } from "../../../web/js/estado.js";
-import { botonPrincipal, razonSinEnlace, rechazoVigente, marcarReconocidas } from "../../../web/js/operacion_logica.js";
+import { botonPrincipal, razonSinEnlace, rechazoVigente, marcarReconocidas, validarCapacidad, textoVaciar, CONFIRMACION } from "../../../web/js/operacion_logica.js";
 
 const con = (cambios) => ({ ...crearModelo(), conectado: true, enlaceOk: true, sincronizado: true, ...cambios });
 
@@ -13,7 +13,7 @@ test("ERROR y EMERGENCIA ofrecen Restablecer", () => {
 });
 test("contenedor lleno tiene prioridad y nombra la categoria", () => {
   const m = con({ estado: "PAUSA_CONTENEDOR", contenedores: { A: { contenido: 1, capacidad: 5 }, B: { contenido: 4, capacidad: 4 }, R: { contenido: 0, capacidad: 5 } } });
-  assert.deepEqual(botonPrincipal(m), { accion: "VACIADO", categoria: "B", texto: "Vaciar contenedor B" });
+  assert.deepEqual(botonPrincipal(m), { accion: "VACIADO", categoria: "B", texto: "Vaciar Contenedor B" });
 });
 test("en marcha queda deshabilitado", () => {
   for (const estado of ["ESPERA", "CLASIFICANDO", null]) {
@@ -35,4 +35,16 @@ test("rechazo vigente: ignora reconocidas y descartadas, toma la mas nueva", () 
   assert.equal(rechazoVigente(m, 5), null);
   assert.equal(rechazoVigente(marcarReconocidas(m)), null);
   assert.equal(rechazoVigente(con({})), null);
+});
+
+test("validarCapacidad acepta 1..999 enteros", () => {
+  assert.deepEqual(validarCapacidad("1"), { ok: true, valor: 1 });
+  assert.deepEqual(validarCapacidad(" 999 "), { ok: true, valor: 999 });
+  for (const mal of ["", "0", "1000", "-3", "2.5", "abc", null]) assert.equal(validarCapacidad(mal).ok, false, String(mal));
+});
+test("textos de vaciado usan el nombre de la categoria", () => {
+  assert.equal(textoVaciar("R"), "Vaciar Rechazo");
+  assert.equal(textoVaciar("A"), "Vaciar Contenedor A");
+  assert.equal(CONFIRMACION.vaciado("R"), "Rechazo vaciado");
+  assert.equal(CONFIRMACION.vaciado("B"), "Contenedor B vaciado");
 });

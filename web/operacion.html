@@ -29,6 +29,7 @@
       <p class="op-aviso" id="rechazo" role="alert" hidden></p>
       <p class="op-razon" id="razon" hidden></p>
       <button type="button" class="op-btn op-paro" id="btn-paro">Paro de emergencia</button>
+      <p class="op-razon" id="paro-aviso" hidden>El paro puede no llegar a la banda mientras no haya enlace. Puedes intentarlo igual.</p>
     </section>
 
     <section class="op-card" aria-labelledby="h-cont">
@@ -59,7 +60,7 @@
           </select>
         </label>
         <div class="op-fila-btn">
-          <button type="submit" class="op-btn">Registrar etiqueta</button>
+          <button type="submit" class="op-btn" id="btn-registrar">Registrar etiqueta</button>
           <button type="button" class="op-btn op-sec" id="et-ultima" hidden>Usar UID de la última lectura</button>
         </div>
       </form>

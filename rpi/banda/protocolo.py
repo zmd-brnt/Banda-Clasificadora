@@ -211,7 +211,7 @@ ALERTAS = {
                               "Revisa la compuerta y pulsa Arrancar / Restablecer en el panel."),
     "PIEZAS_JUNTAS": ("advertencia", "Llegó otra pieza antes de terminar la anterior."),
     "SALIDA_INESPERADA": ("advertencia", "Pasó una pieza por la salida sin detectarse en inspección (no se registró)."),
-    "EMERGENCIA": ("critico", "Paro de emergencia ({detalle}). Suelta el paro y pulsa Arrancar / Restablecer en el panel."),
+    "EMERGENCIA": ("critico", "Paro de emergencia (desde {detalle}). Pulsa Restablecer en el panel."),
     "RESTABLECIDO": ("info", "Sistema restablecido (desde {detalle})."),
     "RESTABLECER_RECHAZADO": ("advertencia", "No se pudo restablecer: {detalle}."),
     "CONTENEDOR_LLENO": ("advertencia", "Contenedor {detalle} lleno: vacíalo para continuar."),
@@ -237,7 +237,7 @@ def describir_alerta(codigo, detalle):
         return "critico", "El ESP32 se reinició por CAÍDA DE VOLTAJE (brownout). Revisa la alimentación."
     if codigo == "REINICIO" and detalle == "WATCHDOG":
         return "critico", "El ESP32 se reinició por el watchdog (el programa se trabó)."
-    if codigo in ("ARRANQUE", "RESTABLECIDO"):
+    if codigo in ("ARRANQUE", "RESTABLECIDO", "EMERGENCIA"):
         detalle = _ORIGENES.get(detalle, detalle)
     elif codigo == "RESTABLECER_RECHAZADO":
         detalle = _RECHAZOS.get(detalle, detalle)

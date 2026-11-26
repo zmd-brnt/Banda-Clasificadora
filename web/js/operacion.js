@@ -3,7 +3,7 @@ import { ESTADOS, CATEGORIA } from "./textos.js";
 import { crearModelo, enVivo, casiLleno } from "./estado.js";
 import { conectarPanel } from "./conexion.js";
 import { enviarComando, registrarEtiqueta, borrarEtiqueta, reconocerAlerta } from "./api.js";
-import { botonPrincipal, razonSinEnlace, rechazoVigente, CONFIRMACION, marcarReconocidas } from "./operacion_logica.js";
+import { botonPrincipal, razonSinEnlace, rechazoVigente, CONFIRMACION, marcarReconocidas, validarCapacidad, textoVaciar, CAPACIDAD_MIN, CAPACIDAD_MAX } from "./operacion_logica.js";
 
 const $ = (id) => document.getElementById(id);
 const NOMBRE_CAT = { ...CATEGORIA };
@@ -50,9 +50,19 @@ function confirmar(titulo, texto, botonOk) {
   });
 }
 
+// Guardia de doble envio: botones con una peticion en vuelo (clave -> deshabilitado hasta el finally).
+const enVuelo = new Set();
+async function bloqueando(clave, fn) {
+  if (enVuelo.has(clave)) return null;
+  enVuelo.add(clave);
+  renderTodo();
+  try { return await fn(); } finally { enVuelo.delete(clave); renderTodo(); }
+}
+
 // Envia un comando y avisa con el verbo de la accion; la excepcion es un fallo real del servidor.
 async function ejecutar(promesa, exito) {
-  const r = await promesa;
+  let r;
+  try { r = await promesa; } catch { r = { ok: false, mensaje: "no hay respuesta del servidor" }; }
   if (r.ok) {
     // el servidor advierte si el enlace esta caido ("enviado, pero ...")
     avisar(/pero/.test(r.mensaje) ? `${exito}. ${r.mensaje}` : exito);
@@ -78,14 +88,15 @@ function renderControles() {
   const b = botonPrincipal(modelo);
   const btn = $("btn-principal");
   btn.textContent = b.texto;
-  btn.disabled = !b.accion || !!razon;
+  btn.disabled = !b.accion || !!razon || enVuelo.has("principal");
   $("razon").hidden = !razon;
-  $("razon").textContent = razon ? `${razon} Los botones que envían órdenes a la banda están desactivados.` : "";
+  $("razon").textContent = razon ? `${razon} Los botones de órdenes están desactivados, salvo el paro de emergencia.` : "";
   const rech = rechazoVigente(modelo, rechazoDescartado);
   $("rechazo").hidden = !rech;
   $("rechazo").textContent = rech ? rech.mensaje : "";
-  // El paro es el unico comando que debe poder intentarse siempre; aun asi se avisa si el enlace esta caido.
-  $("btn-paro").disabled = !!razon;
+  // El paro esta siempre habilitado (enviar PARO de mas es inocuo); si el enlace falla, solo se avisa.
+  $("btn-paro").disabled = enVuelo.has("paro");
+  $("paro-aviso").hidden = !razon;
 }
 
 function filaContenedor(k) {
@@ -93,20 +104,21 @@ function filaContenedor(k) {
   const n = el("span", { clase: "op-cont-n" });
   const lleno = el("b");
   const barra = el("div", { clase: "op-barra-llenado" }, lleno);
-  const campo = el("input", { type: "number", min: "1", max: "255", inputMode: "numeric", id: `cap-${k}` });
+  const campo = el("input", { type: "number", min: String(CAPACIDAD_MIN), max: String(CAPACIDAD_MAX), inputMode: "numeric", id: `cap-${k}` });
   campo.setAttribute("aria-describedby", `cap-nom-${k}`);
   campo.addEventListener("input", () => capacidadSucia.add(k));
   const vaciar = el("button", { type: "button", clase: "op-btn op-sec", id: `vaciar-${k}` });
   const cambiar = el("button", { type: "button", clase: "op-btn op-sec", id: `capbtn-${k}`, texto: "Cambiar capacidad" });
   vaciar.addEventListener("click", async () => {
-    const r = await ejecutar(enviarComando("VACIADO", { categoria: k }), CONFIRMACION.vaciado(k));
-    if (r.ok) rechazoDescartado = Math.max(rechazoDescartado, ...modelo.alertas.map((a) => a.id ?? 0));
+    const r = await bloqueando(`vaciar-${k}`, () => ejecutar(enviarComando("VACIADO", { categoria: k }), CONFIRMACION.vaciado(k)));
+    if (r?.ok) rechazoDescartado = Math.max(rechazoDescartado, ...modelo.alertas.map((a) => a.id ?? 0));
   });
   cambiar.addEventListener("click", async () => {
-    const cap = Number(campo.value);
-    if (!Number.isInteger(cap) || cap < 1) { avisar("La capacidad debe ser un número entero mayor que 0", true); return; }
-    const r = await ejecutar(enviarComando("CAPACIDAD", { categoria: k, capacidad: cap }), CONFIRMACION.capacidad(k, cap));
-    if (r.ok) capacidadSucia.delete(k);
+    const v = validarCapacidad(campo.value);
+    if (!v.ok) { avisar(v.mensaje, true); return; }
+    const cap = v.valor;
+    const r = await bloqueando(`cap-${k}`, () => ejecutar(enviarComando("CAPACIDAD", { categoria: k, capacidad: cap }), CONFIRMACION.capacidad(k, cap)));
+    if (r?.ok) capacidadSucia.delete(k);
   });
   const li = el("li", { clase: "op-cont", "data-bin": k },
     el("div", { clase: "op-cont-cab" }, nombre, n), barra,
@@ -135,10 +147,9 @@ function renderContenedores() {
     li.classList.toggle("casi", casiLleno(c));
     li.classList.toggle("lleno", c.capacidad > 0 && c.contenido >= c.capacidad);
     if (!capacidadSucia.has(k) && document.activeElement !== p.campo) p.campo.value = c.capacidad || "";
-    p.vaciar.textContent = `Vaciar contenedor ${k}`;
-    p.vaciar.disabled = sinEnlace;
-    p.cambiar.disabled = sinEnlace;
-    p.vaciar.setAttribute("aria-label", k === "R" ? "Vaciar contenedor R (rechazo)" : `Vaciar contenedor ${k}`);
+    p.vaciar.textContent = textoVaciar(k);
+    p.vaciar.disabled = sinEnlace || enVuelo.has(`vaciar-${k}`);
+    p.cambiar.disabled = sinEnlace || enVuelo.has(`cap-${k}`);
   }
 }
 
@@ -153,7 +164,7 @@ function renderAlertas() {
       el("span", { clase: "hora", texto: hora(a.ts) }),
       el("span", { clase: "msg", texto: a.mensaje || a.codigo || "" })));
   }
-  $("btn-reconocer").disabled = !modelo.alertas.some((a) => !a.reconocida);
+  $("btn-reconocer").disabled = !modelo.alertas.some((a) => !a.reconocida) || enVuelo.has("reconocer");
 }
 
 function renderEtiquetas() {
@@ -163,11 +174,11 @@ function renderEtiquetas() {
     tb.append(el("tr", {}, el("td", { colSpan: 4, clase: "op-vacio", texto: "Aún no hay etiquetas registradas" })));
   }
   for (const e of modelo.etiquetas) {
-    const borrar = el("button", { type: "button", clase: "op-btn op-sec", texto: "Eliminar" });
+    const borrar = el("button", { type: "button", clase: "op-btn op-sec", texto: "Eliminar", disabled: enVuelo.has(`del-${e.uid}`) });
     borrar.setAttribute("aria-label", `Eliminar etiqueta ${e.nombre}`);
     borrar.addEventListener("click", async () => {
       if (!(await confirmar("Eliminar etiqueta", `Se eliminará «${e.nombre}» (${e.uid}). Las piezas con esta etiqueta irán a rechazo.`, "Eliminar etiqueta"))) return;
-      await ejecutar(borrarEtiqueta(e.uid), CONFIRMACION.etiquetaEliminada);
+      await bloqueando(`del-${e.uid}`, () => ejecutar(borrarEtiqueta(e.uid), CONFIRMACION.etiquetaEliminada));
     });
     tb.append(el("tr", {},
       el("td", { clase: "uid", texto: e.uid }), el("td", { texto: e.nombre }),
@@ -199,6 +210,7 @@ function renderUltimaLectura() {
 function renderTodo() {
   renderCabecera(); renderControles(); renderContenedores(); renderAlertas();
   renderEtiquetas(); renderHistorial(); renderUltimaLectura();
+  $("btn-registrar").disabled = enVuelo.has("registrar");
 }
 
 // ---- acciones ----
@@ -206,29 +218,28 @@ $("btn-principal").addEventListener("click", async () => {
   const b = botonPrincipal(modelo);
   if (!b.accion) return;
   if (b.accion === "VACIADO") {
-    await ejecutar(enviarComando("VACIADO", { categoria: b.categoria }), CONFIRMACION.vaciado(b.categoria));
+    await bloqueando("principal", () => ejecutar(enviarComando("VACIADO", { categoria: b.categoria }), CONFIRMACION.vaciado(b.categoria)));
     return;
   }
-  const r = await ejecutar(enviarComando("RESTABLECER"), CONFIRMACION[b.accion]);
-  if (r.ok) rechazoDescartado = Math.max(rechazoDescartado, ...modelo.alertas.map((a) => a.id ?? 0));
-  renderControles();
+  const r = await bloqueando("principal", () => ejecutar(enviarComando("RESTABLECER"), CONFIRMACION[b.accion]));
+  if (r?.ok) { rechazoDescartado = Math.max(rechazoDescartado, ...modelo.alertas.map((a) => a.id ?? 0)); renderControles(); }
 });
 
 $("btn-paro").addEventListener("click", async () => {
   if (!(await confirmar("¿Paro de emergencia?", "La banda se detendrá de inmediato. Después tendrás que restablecerla.", "Paro de emergencia"))) return;
-  await ejecutar(enviarComando("PARO"), CONFIRMACION.PARO);
+  await bloqueando("paro", () => ejecutar(enviarComando("PARO"), CONFIRMACION.PARO));
 });
 
 $("btn-reconocer").addEventListener("click", async () => {
-  const r = await ejecutar(reconocerAlerta(), CONFIRMACION.alertasReconocidas);
-  if (r.ok) { modelo = marcarReconocidas(modelo); renderAlertas(); renderControles(); }
+  const r = await bloqueando("reconocer", () => ejecutar(reconocerAlerta(), CONFIRMACION.alertasReconocidas));
+  if (r?.ok) { modelo = marcarReconocidas(modelo); renderAlertas(); renderControles(); }
 });
 
 $("form-etiqueta").addEventListener("submit", async (ev) => {
   ev.preventDefault();
   const nombre = $("et-nombre").value.trim();
-  const r = await ejecutar(registrarEtiqueta($("et-uid").value, nombre, $("et-cat").value), CONFIRMACION.etiquetaRegistrada(nombre));
-  if (r.ok) { $("et-uid").value = ""; $("et-nombre").value = ""; $("et-uid").focus(); }
+  const r = await bloqueando("registrar", () => ejecutar(registrarEtiqueta($("et-uid").value, nombre, $("et-cat").value), CONFIRMACION.etiquetaRegistrada(nombre)));
+  if (r?.ok) { $("et-uid").value = ""; $("et-nombre").value = ""; $("et-uid").focus(); }
 });
 
 $("et-ultima").addEventListener("click", () => {

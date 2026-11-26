@@ -131,6 +131,13 @@ class TestLecturaYRestablecer(unittest.TestCase):
         self.assertEqual(nivel, "advertencia")
         self.assertIn("pieza", msg)
 
+    def test_alerta_emergencia_sin_paro_fisico(self):
+        nivel, msg = p.describir_alerta("EMERGENCIA", "PANEL")
+        self.assertEqual(nivel, "critico")
+        self.assertIn("desde el panel", msg)
+        self.assertNotIn("PANEL", msg)
+        self.assertNotIn("Suelta", msg)
+
     def test_alerta_arranque_origen(self):
         self.assertIn("panel", p.describir_alerta("ARRANQUE", "PANEL")[1])
         self.assertIn("Monitor Serial", p.describir_alerta("RESTABLECIDO", "MONITOR")[1])
