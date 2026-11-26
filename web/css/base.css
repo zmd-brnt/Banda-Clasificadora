@@ -1,0 +1,102 @@
+/* Base del panel: fuentes locales, tokens, escala tipografica, reset y foco. */
+
+@font-face {
+  font-family: "Fraunces";
+  src: url("../fuentes/Fraunces-variable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Figtree";
+  src: url("../fuentes/Figtree-variable.woff2") format("woff2");
+  font-weight: 300 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  /* Paleta «L. Logística y cartón» */
+  --bg: #E8DCC4;
+  --panel: #2A2522;
+  --ink: #2A2522;
+  --on-panel: #F3EBDD;
+  --steel: #8C6B47;
+  --muted: #8A8178;
+  --signal: #2D46E0;
+  --ok: #3E9C6B;
+  --warn: #E9A23B;
+  --danger: #D2452E;
+
+  /* --muted no llega a 4.5:1 como texto: variantes para leer texto secundario */
+  --muted-texto: #665E54;      /* sobre --bg, 4.7:1 */
+  --muted-en-panel: #A89E91;   /* sobre --panel, 5.9:1 */
+
+  --sombra: 0 6px 18px rgba(42, 37, 34, 0.28);
+
+  /* Tipografia */
+  --fuente-titulo: "Fraunces", Georgia, "Times New Roman", serif;
+  --fuente-texto: "Figtree", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --titulo-variacion: "opsz" 144, "SOFT" 100;
+
+  /* Escala (razon aproximada 1.25) */
+  --t-xs: 0.8125rem;
+  --t-sm: 0.9375rem;
+  --t-base: 1.0625rem;
+  --t-md: 1.3125rem;
+  --t-lg: 1.75rem;
+  --t-xl: 2.25rem;
+  --t-2xl: 3.25rem;
+  --t-3xl: 4.5rem;
+
+  --radio: 14px;
+  --espacio: 1rem;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--fuente-texto);
+  font-size: var(--t-base);
+  line-height: 1.5;
+}
+
+h1, h2, h3, .numeral {
+  font-family: var(--fuente-titulo);
+  font-weight: 650;
+  font-variation-settings: var(--titulo-variacion);
+  line-height: 1.1;
+  margin: 0;
+}
+
+h1 { font-size: var(--t-xl); }
+h2 { font-size: var(--t-lg); }
+h3 { font-size: var(--t-md); }
+
+.numeral { font-size: var(--t-2xl); font-variant-numeric: lining-nums tabular-nums; }
+
+p { margin: 0; }
+button, input, select, textarea { font: inherit; color: inherit; }
+img, svg { display: block; max-width: 100%; }
+
+:focus-visible {
+  outline: 3px solid var(--signal);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+.sobre-panel :focus-visible { outline-color: var(--on-panel); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
