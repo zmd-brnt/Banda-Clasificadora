@@ -108,5 +108,33 @@ class TestComandos(unittest.TestCase):
         self.assertEqual(p.describir_alerta("NUEVO_CODIGO", None)[0], "advertencia")
 
 
+class TestLecturaYRestablecer(unittest.TestCase):
+    def test_lectura_ok(self):
+        self.assertEqual(p.interpretar("LECTURA,04A31FB26C8000,A,OK"),
+                         {"tipo": "LECTURA", "uid": "04A31FB26C8000", "categoria": "A", "motivo": None})
+
+    def test_lectura_sin_lectura(self):
+        r = p.interpretar("LECTURA,-,R,SIN_LECTURA")
+        self.assertIsNone(r["uid"])
+        self.assertEqual(r["motivo"], "SIN_LECTURA")
+
+    def test_lectura_invalida(self):
+        for malo in ["LECTURA,-,X,OK", "LECTURA,-,R"]:
+            with self.subTest(malo=malo), self.assertRaises(p.ErrorProtocolo):
+                p.interpretar(malo)
+
+    def test_cmd_restablecer(self):
+        self.assertEqual(p.cmd_restablecer(), "RESTABLECER")
+
+    def test_alerta_restablecer_rechazado(self):
+        nivel, msg = p.describir_alerta("RESTABLECER_RECHAZADO", "PIEZA_PRESENTE")
+        self.assertEqual(nivel, "advertencia")
+        self.assertIn("pieza", msg)
+
+    def test_alerta_arranque_origen(self):
+        self.assertIn("panel", p.describir_alerta("ARRANQUE", "PANEL")[1])
+        self.assertIn("Monitor Serial", p.describir_alerta("RESTABLECIDO", "MONITOR")[1])
+
+
 if __name__ == "__main__":
     unittest.main()

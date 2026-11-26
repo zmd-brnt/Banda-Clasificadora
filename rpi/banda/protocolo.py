@@ -58,6 +58,17 @@ def normalizar_uid(texto):
     return uid
 
 
+def _campos_pieza(uid, cat, motivo, cuerpo):
+    """Validacion comun de uid/categoria/motivo para PIEZA y LECTURA."""
+    if cat not in CATEGORIAS or motivo not in MOTIVOS:
+        raise ErrorProtocolo(f"valores invalidos: {cuerpo}")
+    return {
+        "uid": None if uid == "-" else normalizar_uid(uid),
+        "categoria": cat,
+        "motivo": None if motivo == "OK" else motivo,
+    }
+
+
 def _entero(texto):
     if not texto.isdigit() or len(texto) > 10:
         raise ErrorProtocolo(f"numero invalido: {texto!r}")
@@ -73,6 +84,7 @@ def interpretar(cuerpo):
     """Convierte el cuerpo de una trama del ESP32 en un dict. Lanza ErrorProtocolo si no es valido.
 
     PIEZA        {'tipo','seq','uid'|None,'categoria','motivo'|None,'ciclo_ms','reenvio'}
+    LECTURA      {'tipo','uid'|None,'categoria','motivo'|None}  (sin seq: aviso en vivo de la lectura NFC)
     ESTADO       {'tipo','estado'}
     LATIDO       {'tipo','pendientes','version_tabla','ultimo_seq'|None}
     ALERTA       {'tipo','codigo','detalle'|None}
@@ -85,17 +97,23 @@ def interpretar(cuerpo):
         if len(campos) != 7:
             raise ErrorProtocolo("PIEZA necesita 7 campos")
         _, seq, uid, cat, motivo, ciclo, reenvio = campos
-        if cat not in CATEGORIAS or motivo not in MOTIVOS or reenvio not in ("0", "1"):
+        if reenvio not in ("0", "1"):
             raise ErrorProtocolo(f"PIEZA con valores invalidos: {cuerpo}")
+        c = _campos_pieza(uid, cat, motivo, cuerpo)
         return {
             "tipo": "PIEZA",
             "seq": _entero(seq),
-            "uid": None if uid == "-" else normalizar_uid(uid),
-            "categoria": cat,
-            "motivo": None if motivo == "OK" else motivo,
+            "uid": c["uid"],
+            "categoria": c["categoria"],
+            "motivo": c["motivo"],
             "ciclo_ms": _entero(ciclo),
             "reenvio": reenvio == "1",
         }
+
+    if tipo == "LECTURA":
+        if len(campos) != 4:
+            raise ErrorProtocolo("LECTURA necesita 4 campos")
+        return {"tipo": "LECTURA", **_campos_pieza(campos[1], campos[2], campos[3], cuerpo)}
 
     if tipo == "ESTADO":
         if len(campos) != 2 or not _RE_NOMBRE.match(campos[1]):
@@ -178,26 +196,38 @@ def cmd_paro():
     return "PARO"
 
 
+def cmd_restablecer():
+    return "RESTABLECER"
+
+
 # --------------------------------------------------------------------------- alertas
 
 # codigo -> (nivel, mensaje). nivel: critico | advertencia | info
 ALERTAS = {
     "REINICIO": ("advertencia", "El ESP32 arranco ({detalle})."),
-    "ARRANQUE": ("info", "Banda puesta en marcha con el boton Restablecer."),
-    "ATASCO": ("critico", "Atasco ({detalle}): banda detenida. Retira la pieza y presiona Restablecer."),
+    "ARRANQUE": ("info", "Banda puesta en marcha (desde {detalle})."),
+    "ATASCO": ("critico", "Atasco ({detalle}): banda detenida. Retira la pieza y pulsa Arrancar / Restablecer en el panel."),
     "SIN_SALIDA": ("critico", "La pieza no llego al sensor de salida a tiempo: banda detenida. "
-                              "Revisa la compuerta y presiona Restablecer."),
+                              "Revisa la compuerta y pulsa Arrancar / Restablecer en el panel."),
     "PIEZAS_JUNTAS": ("advertencia", "Llego otra pieza antes de terminar la anterior."),
     "SALIDA_INESPERADA": ("advertencia", "Paso una pieza por la salida sin detectarse en inspeccion (no se registro)."),
-    "EMERGENCIA": ("critico", "Paro de emergencia ({detalle}). Suelta el paro y presiona Restablecer."),
-    "RESTABLECIDO": ("info", "El operador restablecio el sistema."),
-    "CONTENEDOR_LLENO": ("advertencia", "Contenedor {detalle} lleno: banda en pausa hasta marcarlo como vaciado."),
-    "VACIADO": ("info", "Contenedor {detalle} marcado como vaciado con el boton de la banda."),
+    "EMERGENCIA": ("critico", "Paro de emergencia ({detalle}). Suelta el paro y pulsa Arrancar / Restablecer en el panel."),
+    "RESTABLECIDO": ("info", "Sistema restablecido (desde {detalle})."),
+    "RESTABLECER_RECHAZADO": ("advertencia", "No se pudo restablecer: {detalle}."),
+    "CONTENEDOR_LLENO": ("advertencia", "Contenedor {detalle} lleno: vacialo para continuar."),
+    "VACIADO": ("info", "Contenedor {detalle} vaciado."),
     "NFC_FALLA": ("critico", "El ESP32 no detecta el lector RC522: todas las piezas iran a rechazo."),
     "PENDIENTES_PERDIDOS": ("critico", "Se lleno la cola de eventos del ESP32: se perdio el evento seq {detalle}."),
     "SEQ_NO_DISPONIBLE": ("advertencia", "El ESP32 ya no tiene el evento seq {detalle}: no se puede recuperar."),
     "SYNC_OK": ("info", "Tabla local del ESP32 actualizada (v{detalle})."),
     "SYNC_INVALIDO": ("advertencia", "El ESP32 rechazo la tabla enviada (formato invalido)."),
+}
+
+
+_ORIGENES = {"PANEL": "el panel", "MONITOR": "el Monitor Serial"}
+_RECHAZOS = {
+    "PIEZA_PRESENTE": "hay una pieza frente a un sensor, retirala",
+    "ESTADO": "en este estado no hay nada que restablecer",
 }
 
 
@@ -207,4 +237,8 @@ def describir_alerta(codigo, detalle):
         return "critico", "El ESP32 se reinicio por CAIDA DE VOLTAJE (brownout). Revisa la alimentacion."
     if codigo == "REINICIO" and detalle == "WATCHDOG":
         return "critico", "El ESP32 se reinicio por el watchdog (el programa se trabo)."
+    if codigo in ("ARRANQUE", "RESTABLECIDO"):
+        detalle = _ORIGENES.get(detalle, detalle)
+    elif codigo == "RESTABLECER_RECHAZADO":
+        detalle = _RECHAZOS.get(detalle, detalle)
     return nivel, plantilla.format(codigo=codigo, detalle=detalle or "-")
