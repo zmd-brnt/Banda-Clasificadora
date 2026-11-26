@@ -1,0 +1,75 @@
+/* Escena 3D: tokens derivados de la paleta de base.css y estados dinamicos.
+   La escena no lleva texto. Todos los colores salen de variables CSS. */
+
+.escena {
+  --navy: var(--panel);
+  --navy-d: color-mix(in srgb, var(--panel) 55%, black);
+  --navy-2: color-mix(in srgb, var(--panel) 80%, black);
+  --navy-l: color-mix(in srgb, var(--panel) 80%, var(--on-panel));
+  --paper-l: color-mix(in srgb, var(--bg) 45%, white);
+  --paper-xl: color-mix(in srgb, var(--bg) 22%, white);
+  --paper-d: color-mix(in srgb, var(--bg) 88%, var(--ink));
+  --paper-s: color-mix(in srgb, var(--bg) 74%, var(--ink));
+  --paper-m: color-mix(in srgb, var(--bg) 94%, var(--ink));
+  --slate: var(--muted);
+  --slate-l: color-mix(in srgb, var(--muted) 78%, white);
+  --slate-xl: color-mix(in srgb, var(--muted) 50%, white);
+  --signal-l: color-mix(in srgb, var(--signal) 72%, white);
+  --signal-d: color-mix(in srgb, var(--signal) 78%, black);
+  --ok-l: color-mix(in srgb, var(--ok) 70%, white);
+  --ok-d: color-mix(in srgb, var(--ok) 72%, black);
+  --steel-l: color-mix(in srgb, var(--steel) 72%, white);
+  --shadow: var(--panel);
+  --white: white;
+
+  position: relative;
+  width: 100%;
+  aspect-ratio: 740 / 400;
+}
+
+.esc-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+
+/* Banda: las franjas solo se animan cuando corre */
+.esc-tg { opacity: 0; }
+.esc-tg0 { opacity: 1; }
+.esc-svg[data-marcha="si"] .esc-tg { animation: esc-tread 1.2s linear infinite; }
+@keyframes esc-tread { 0%, 16.6% { opacity: 1; } 16.7%, 100% { opacity: 0; } }
+
+/* Pieza: una sola posicion visible */
+.esc-pieza, .esc-cono, .esc-aletas, .esc-cubo { transition: opacity 0.35s ease; }
+.esc-pieza { opacity: 0; filter: drop-shadow(0 0 8px color-mix(in srgb, var(--signal) 55%, transparent)); }
+.esc-svg[data-pieza="lector"] .esc-pieza[data-donde="lector"],
+.esc-svg[data-pieza="compuerta"] .esc-pieza[data-donde="compuerta"] { opacity: 1; animation: esc-glow 2.2s ease-in-out infinite; }
+@keyframes esc-glow {
+  0%, 100% { filter: drop-shadow(0 0 6px color-mix(in srgb, var(--signal) 45%, transparent)); }
+  50% { filter: drop-shadow(0 0 20px color-mix(in srgb, var(--signal) 85%, transparent)); }
+}
+
+/* Lector: cono, halo y anillos solo mientras hay pieza en el lector */
+.esc-cono { opacity: 0; }
+.esc-svg[data-pieza="lector"] .esc-cono { opacity: 1; animation: esc-scan 1.6s ease-in-out infinite; }
+@keyframes esc-scan { 50% { opacity: 0.45; } }
+.esc-halo, .esc-ring, .esc-cabeza { opacity: 0; transition: opacity 0.35s ease; }
+.esc-svg[data-pieza="lector"] .esc-halo { opacity: 1; }
+.esc-svg[data-pieza="lector"] .esc-cabeza { opacity: 1; animation: esc-glow 2.2s ease-in-out infinite; }
+.esc-svg[data-estado="LECTURA_NFC"] .esc-ring { animation: esc-pulse 2.7s ease-out infinite; }
+.esc-ring { transform-box: fill-box; transform-origin: center; }
+.esc-r1 { animation-delay: 0.9s !important; }
+.esc-r2 { animation-delay: 1.8s !important; }
+@keyframes esc-pulse { 0% { transform: scale(0.55); opacity: 0.95; } 100% { transform: scale(1.35); opacity: 0; } }
+.esc-svg:not([data-pieza="lector"]) .esc-cabeza { opacity: 0.35; }
+
+/* Aletas: tres poses, se ve la del destino */
+.esc-aletas { opacity: 0; }
+.esc-svg[data-aletas="centro"] .esc-aletas[data-pose="centro"],
+.esc-svg[data-aletas="A"] .esc-aletas[data-pose="A"],
+.esc-svg[data-aletas="B"] .esc-aletas[data-pose="B"] { opacity: 1; }
+
+/* Cubos: aparecen segun el contenido */
+.esc-oculto { opacity: 0; visibility: hidden; transition: opacity 0.35s ease, visibility 0s 0.35s; }
+
+@media (prefers-reduced-motion: reduce) {
+  .esc-svg *, .esc-svg { animation: none !important; transition: none !important; }
+  .esc-svg[data-pieza="lector"] .esc-cono { opacity: 0.8; }
+  .esc-svg[data-estado="LECTURA_NFC"] .esc-ring { opacity: 0.5; }
+}
