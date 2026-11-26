@@ -5,7 +5,7 @@ Rutas:
   GET  /api/estado           instantanea completa en JSON (al cargar la pagina)
   GET  /api/eventos          eventos en vivo (Server-Sent Events)
   GET  /api/historial.csv    historial completo desde la base de datos
-  POST /api/comando          {"cmd": "SYNC" | "VACIADO" | "CAPACIDAD" | "PARO", ...}
+  POST /api/comando          {"cmd": "SYNC" | "VACIADO" | "CAPACIDAD" | "PARO" | "RESTABLECER", ...}
   POST /api/etiquetas        {"uid", "nombre", "categoria"}   registra o actualiza
   DELETE /api/etiquetas/UID  elimina
   POST /api/alertas/reconocer
@@ -30,6 +30,12 @@ KEEPALIVE_S = 15
 MAX_CUERPO = 64 * 1024
 
 
+class ErrorCuerpo(ValueError):
+    def __init__(self, codigo, mensaje):
+        super().__init__(mensaje)
+        self.codigo = codigo
+
+
 def crear_servidor(direccion, puerto, supervisor, carpeta_web):
     carpeta_web = os.path.realpath(carpeta_web)
 
@@ -50,10 +56,18 @@ def crear_servidor(direccion, puerto, supervisor, carpeta_web):
             self.end_headers()
             self.wfile.write(cuerpo)
 
-        def _leer_json(self):
-            largo = int(self.headers.get("Content-Length") or 0)
+        def _largo_cuerpo(self):
+            """Largo declarado del cuerpo; ErrorCuerpo(400/413) si es invalido o excesivo."""
+            crudo = (self.headers.get("Content-Length") or "0").strip()
+            if not crudo.isdigit():
+                raise ErrorCuerpo(400, "Content-Length invalido")
+            largo = int(crudo)
             if largo > MAX_CUERPO:
-                raise ValueError("cuerpo demasiado grande")
+                raise ErrorCuerpo(413, "cuerpo demasiado grande")
+            return largo
+
+        def _leer_json(self):
+            largo = self._largo_cuerpo()
             datos = json.loads(self.rfile.read(largo) or b"{}")
             if not isinstance(datos, dict):
                 raise ValueError("se esperaba un objeto JSON")
@@ -136,6 +150,10 @@ def crear_servidor(direccion, puerto, supervisor, carpeta_web):
             ruta = urlparse(self.path).path
             try:
                 datos = self._leer_json()
+            except ErrorCuerpo as e:
+                self.close_connection = True   # el cuerpo no se leyo: la conexion queda desincronizada
+                self._json(e.codigo, {"ok": False, "error": str(e)})
+                return
             except (ValueError, json.JSONDecodeError) as e:
                 self._json(400, {"ok": False, "error": f"JSON invalido: {e}"})
                 return
@@ -161,6 +179,12 @@ def crear_servidor(direccion, puerto, supervisor, carpeta_web):
 
         def do_DELETE(self):
             ruta = urlparse(self.path).path
+            try:
+                self.rfile.read(self._largo_cuerpo())   # se descarta el cuerpo para no desincronizar keep-alive
+            except ErrorCuerpo as e:
+                self.close_connection = True
+                self._json(e.codigo, {"ok": False, "error": str(e)})
+                return
             prefijo = "/api/etiquetas/"
             if not ruta.startswith(prefijo):
                 self._json(404, {"ok": False, "error": "ruta desconocida"})

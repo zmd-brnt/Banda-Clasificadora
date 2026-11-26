@@ -19,7 +19,6 @@ import os
 import signal
 import sys
 import threading
-import time
 
 from banda.db import BaseDatos
 from banda.servidor import crear_servidor
@@ -111,9 +110,11 @@ def main():
     puerto = PuertoSerie(args.puerto, args.baud)
     supervisor = Supervisor(db, puerto.write)
     detener = threading.Event()
+    hilo = None
 
     if not args.sin_uart:
-        threading.Thread(target=hilo_uart, args=(puerto, supervisor, detener), daemon=True, name="uart").start()
+        hilo = threading.Thread(target=hilo_uart, args=(puerto, supervisor, detener), daemon=True, name="uart")
+        hilo.start()
     else:
         log.info("Modo --sin-uart: no se abre ningun puerto serie")
 
@@ -131,7 +132,8 @@ def main():
         servidor.serve_forever()
     finally:
         detener.set()
-        time.sleep(0.3)
+        if hilo is not None:
+            hilo.join(timeout=1)   # el hilo UART termina en cuanto vence el timeout de lectura (0,2 s)
         puerto.cerrar()
         db.cerrar()
         log.info("Supervisor detenido. Estadisticas: %s", supervisor.stats)

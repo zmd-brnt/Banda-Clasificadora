@@ -38,6 +38,8 @@ class Supervisor:
         self.enlace_ok = False
         self.ultimo_rx = 0.0
         self.estado_esp32 = None
+        self.estado_desde = None     # ms del ultimo ESTADO recibido
+        self.pieza_actual = None     # ultima LECTURA aun sin su PIEZA (dict sin 'tipo')
         self.version_esp32 = None
         self.pendientes_esp32 = 0
         self._ultimo_sync = 0.0
@@ -110,6 +112,7 @@ class Supervisor:
 
             manejador = {
                 "PIEZA": self._pieza,
+                "LECTURA": self._lectura,
                 "LATIDO": self._latido,
                 "ESTADO": self._estado,
                 "ALERTA": self._alerta_esp32,
@@ -154,6 +157,9 @@ class Supervisor:
         tardio = p["reenvio"] or seq in self._solicitados or seq < maximo
         self._solicitados.discard(seq)
         ts = ahora_ms()
+        pa = self.pieza_actual
+        if pa is not None and (p["uid"] is None or pa["uid"] == p["uid"]):
+            self.pieza_actual = None
         self.db.guardar_pieza(epoca, p, ts, tardio)
         self.stats["piezas"] += 1
         self.enviar(protocolo.cmd_ack(seq))
@@ -183,9 +189,18 @@ class Supervisor:
 
         self.publicar({"tipo": "LATIDO", "pendientes": m["pendientes"], "version_tabla": m["version_tabla"]})
 
+    def _lectura(self, m, ahora):
+        lectura = {"uid": m["uid"], "nombre": self.db.nombre_de(m["uid"]), "categoria": m["categoria"],
+                   "motivo": m["motivo"], "ts": ahora_ms()}
+        self.pieza_actual = lectura
+        self.publicar({"tipo": "LECTURA", **lectura})
+
     def _estado(self, m, ahora):
         self.estado_esp32 = m["estado"]
-        self.publicar({"tipo": "ESTADO", "estado": m["estado"], "detalle": ""})
+        self.estado_desde = ahora_ms()
+        if m["estado"] in ("ESPERA", "PAUSA", "ERROR", "EMERGENCIA"):
+            self.pieza_actual = None
+        self.publicar({"tipo": "ESTADO", "estado": m["estado"], "desde": self.estado_desde})
 
     def _alerta_esp32(self, m, ahora):
         codigo, detalle = m["codigo"], m["detalle"]
@@ -202,9 +217,9 @@ class Supervisor:
     def sincronizar(self, ahora=None):
         self._ultimo_sync = time.monotonic() if ahora is None else ahora
         version = self.db.version_tabla()
-        cuerpo = protocolo.cmd_sync(version, self.db.tabla_sync())
-        log.info("SYNC v%d (%d etiquetas) -> ESP32 (tenia v%s)", version, len(self.db.tabla_sync()),
-                 self.version_esp32)
+        tabla = self.db.tabla_sync()
+        cuerpo = protocolo.cmd_sync(version, tabla)
+        log.info("SYNC v%d (%d etiquetas) -> ESP32 (tenia v%s)", version, len(tabla), self.version_esp32)
         return self.enviar(cuerpo)
 
     def comando(self, cmd):
@@ -217,6 +232,8 @@ class Supervisor:
                 ok = self.enviar(protocolo.cmd_vaciado(cmd.get("categoria")))
             elif tipo == "CAPACIDAD":
                 ok = self.enviar(protocolo.cmd_capacidad(cmd.get("categoria"), cmd.get("capacidad")))
+            elif tipo == "RESTABLECER":
+                ok = self.enviar(protocolo.cmd_restablecer())
             elif tipo == "PARO":
                 ok = self.enviar(protocolo.cmd_paro())
                 self.alerta("critico", "PARO_PANEL", "Se pidio un paro de emergencia desde el panel web.")
@@ -240,11 +257,13 @@ class Supervisor:
                 "modo": "uart",
                 "enlace_ok": self.enlace_ok,
                 "estado": self.estado_esp32,
+                "estado_desde": self.estado_desde,
+                "pieza_actual": dict(self.pieza_actual) if self.pieza_actual else None,
                 "version_tabla": self.db.version_tabla(),
                 "version_esp32": self.version_esp32,
                 "pendientes": self.pendientes_esp32,
                 "etiquetas": self.db.etiquetas(),
-                "piezas": self.db.piezas(),
+                "piezas": self.db.piezas(limite=50),
                 "alertas": self.db.alertas(),
                 "contenedores": self.db.contenedores(),
                 "stats": dict(self.stats),

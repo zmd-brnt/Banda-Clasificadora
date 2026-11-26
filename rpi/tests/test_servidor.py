@@ -83,6 +83,43 @@ class TestServidor(unittest.TestCase):
             urllib.request.urlopen(req, timeout=5)
         self.assertEqual(e.exception.code, 400)
 
+    def _crudo(self, peticion, esperar=2.0):
+        s = socket.create_connection(("127.0.0.1", self.srv.server_address[1]), timeout=esperar)
+        s.sendall(peticion)
+        try:
+            return s, s.recv(4096)
+        except socket.timeout:
+            return s, b""
+
+    def test_content_length_negativo(self):
+        s, r = self._crudo(b"POST /api/comando HTTP/1.1\r\nHost: x\r\nContent-Length: -1\r\n\r\n")
+        s.close()
+        self.assertTrue(r.startswith(b"HTTP/1.1 400"), r)
+
+    def test_content_length_no_numerico(self):
+        s, r = self._crudo(b"POST /api/comando HTTP/1.1\r\nHost: x\r\nContent-Length: abc\r\n\r\n")
+        s.close()
+        self.assertTrue(r.startswith(b"HTTP/1.1 400"), r)
+
+    def test_cuerpo_demasiado_grande(self):
+        s, r = self._crudo(b"POST /api/comando HTTP/1.1\r\nHost: x\r\nContent-Length: 70000\r\n\r\n")
+        s.close()
+        self.assertTrue(r.startswith(b"HTTP/1.1 413"), r)
+
+    def test_delete_con_cuerpo(self):
+        s = socket.create_connection(("127.0.0.1", self.srv.server_address[1]), timeout=2)
+        s.sendall(b"DELETE /api/etiquetas/04AABB HTTP/1.1\r\nHost: x\r\nContent-Length: 2\r\n\r\n{}"
+                  b"GET /api/estado HTTP/1.1\r\nHost: x\r\n\r\n")
+        recibido = b""
+        while recibido.count(b"HTTP/1.1 ") < 2 or b'"modo"' not in recibido:
+            trozo = s.recv(65536)
+            if not trozo:
+                break
+            recibido += trozo
+        s.close()
+        self.assertIn(b"HTTP/1.1 404", recibido)   # la etiqueta no existe
+        self.assertIn(b"HTTP/1.1 200", recibido)   # y el GET siguiente se atiende
+
     def test_eventos_sse(self):
         puerto = self.srv.server_address[1]
         s = socket.create_connection(("127.0.0.1", puerto), timeout=5)
