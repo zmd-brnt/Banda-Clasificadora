@@ -9,27 +9,6 @@ void DriverMotor::begin() {
   digitalWrite(PIN_STBY, HIGH);
 }
 
-// ---------------------------------------------------------------- Boton Restablecer
-
-void BotonRestablecer::begin() {
-  pinMode(PIN_RESTABLECER, INPUT);   // GPIO36: solo entrada; pull-up externo de 10 kΩ
-  estable_ = lectura_ = digitalRead(PIN_RESTABLECER);
-  tCambio_ = millis();
-}
-
-bool BotonRestablecer::pulsado() {
-  bool ahora = digitalRead(PIN_RESTABLECER);
-  if (ahora != lectura_) {
-    lectura_ = ahora;
-    tCambio_ = millis();
-  }
-  if (lectura_ != estable_ && millis() - tCambio_ >= ANTIRREBOTE_MS) {
-    estable_ = lectura_;
-    return estable_ == LOW;   // flanco de bajada estable = pulsacion
-  }
-  return false;
-}
-
 // ---------------------------------------------------------------- LEDs y buzzer
 
 void Avisos::begin() {
@@ -60,15 +39,15 @@ void Avisos::actualizar() {
   switch (patron_) {
     case BUZZER_APAGADO: break;
     case BUZZER_CORTO:
-      sonar = t < 120;
-      if (t >= 120) patron_ = BUZZER_APAGADO;
+      sonar = t < BUZZER_PULSO_MS;
+      if (t >= BUZZER_PULSO_MS) patron_ = BUZZER_APAGADO;
       break;
     case BUZZER_DOBLE:
-      sonar = t < 120 || (t >= 240 && t < 360);
-      if (t >= 360) patron_ = BUZZER_APAGADO;
+      sonar = t < BUZZER_PULSO_MS || (t >= BUZZER_DOBLE_INICIO_MS && t < BUZZER_DOBLE_FIN_MS);
+      if (t >= BUZZER_DOBLE_FIN_MS) patron_ = BUZZER_APAGADO;
       break;
     case BUZZER_INTERMITENTE:
-      sonar = (t % 800) < 300;
+      sonar = (t % BUZZER_PERIODO_MS) < BUZZER_ENCENDIDO_MS;
       break;
   }
   digitalWrite(PIN_BUZZER, sonar ? HIGH : LOW);

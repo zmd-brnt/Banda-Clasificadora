@@ -62,7 +62,6 @@ void Ultrasonicos::cerrarMedicion(int s) {
   float cm = completo ? distanciaCm(ancho) : -1.0f;
   if (cm >= 0 && cm < DISTANCIA_MIN_CM) cm = -1.0f;   // eco demasiado corto: invalido
   ultima_[s] = cm;
-  cuenta_[s]++;
 
   if (descartes_ > 0) {   // primeras mediciones tras encender: se ignoran
     descartes_--;

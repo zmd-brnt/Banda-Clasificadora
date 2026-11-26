@@ -32,8 +32,8 @@
 // el paro de emergencia es por software desde el panel web (comando PARO) o el Monitor Serial.
 #define PIN_STBY         25
 
-// Boton Restablecer / Arranque (pull-up externo de 10 kΩ, activo en BAJO)
-#define PIN_RESTABLECER  36
+// GPIO36 libre: ya no hay boton fisico. Arrancar y restablecer se hacen desde el panel
+// (comando RESTABLECER) o con 'r' en el Monitor Serial.
 
 // LEDs y buzzer (buzzer ACTIVO, a traves de transistor NPN)
 #define PIN_LED_VERDE    32
@@ -79,8 +79,6 @@
 #define MEDICIONES_DESCARTE 4     // al arrancar (GPIO14 emite un pulso al encender)
 
 // ---------------------------------------------------------------- Tiempos del ciclo (ms)
-#define RETARDO_PARO_MS     0     // [PROVISIONAL] la banda sigue este tiempo tras detectar la
-                                  // pieza, para centrar la etiqueta sobre el RC522
 #define LECTURA_NFC_MS      1500  // documento de avance §5
 #define SERVO_MS            400   // tiempo para que la compuerta llegue (integracion_test)
 #define ATASCO_MS           5000  // [PROVISIONAL] "N segundos" del avance §11
@@ -99,5 +97,16 @@
 #define REINTENTO_MS       1000
 #define MAX_LINEA          700
 
-// ---------------------------------------------------------------- Interfaz local
-#define ANTIRREBOTE_MS     50
+// ---------------------------------------------------------------- Intervalos del programa principal (ms)
+#define NFC_SONDEO_LECTURA_MS  30    // entre intentos de leer la etiqueta en LECTURA_NFC
+#define NFC_SONDEO_MS          150   // modo solo ESP32: entre sondeos del RC522 en reposo
+#define GIRO_PRUEBA_MS         1500  // modo solo ESP32: la compuerta de prueba vuelve al centro
+#define MISMA_ETIQUETA_MS      800   // modo solo ESP32: misma etiqueta frente al lector = una sola
+#define DISTANCIAS_MS          500   // periodo de la tecla 'd' del Monitor Serial
+
+// ---------------------------------------------------------------- Interfaz local (buzzer)
+#define BUZZER_PULSO_MS        120   // duracion de cada pitido (corto y doble)
+#define BUZZER_DOBLE_INICIO_MS 240   // inicio del segundo pitido del patron doble
+#define BUZZER_DOBLE_FIN_MS    360   // fin del patron doble
+#define BUZZER_PERIODO_MS      800   // periodo del patron intermitente
+#define BUZZER_ENCENDIDO_MS    300   // tiempo sonando dentro de cada periodo intermitente

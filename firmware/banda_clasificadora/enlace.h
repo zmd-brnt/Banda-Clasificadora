@@ -1,7 +1,7 @@
 // enlace.h — Comunicacion UART con la Raspberry Pi (Formato A ampliado)
 //
 // Responsabilidades:
-//   - Armar y enviar tramas con checksum (PIEZA, ESTADO, LATIDO, ALERTA, CONTENEDORES).
+//   - Armar y enviar tramas con checksum (PIEZA, LECTURA, ESTADO, LATIDO, ALERTA, CONTENEDORES).
 //   - Recibir y validar tramas de la Pi y entregar los comandos al programa principal.
 //   - Latido cada LATIDO_MS; el enlace se da por caido sin tramas validas en ENLACE_TIMEOUT_MS.
 //   - Cola de eventos sin ACK: reintento cada REINTENTO_MS mientras haya enlace.
@@ -36,6 +36,8 @@ class Enlace {
   void alerta(const char* codigo, const char* detalle = nullptr);
   void estado(const char* nombre);
   void contenedores(const uint16_t contenido[3], const uint16_t capacidad[3]);
+  // Lectura NFC de la pieza en inspeccion (uid "-" si no hubo lectura). No se encola ni espera ACK.
+  void lectura(const char* uid, char categoria, uint8_t motivo);
   // Registra un evento PIEZA en la cola y lo envia si hay enlace.
   void pieza(uint32_t seq, const char* uid, char categoria, uint8_t motivo, uint32_t ciclo_ms);
 

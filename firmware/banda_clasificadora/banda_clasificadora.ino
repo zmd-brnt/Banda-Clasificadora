@@ -18,7 +18,7 @@
 //   deteccion.*    distancia y filtro de presencia (logica pura, probada)
 //   ultrasonico.*  dos HC-SR04 con interrupciones
 //   actuadores.*   motor (TB6612) y compuerta (servo)
-//   interfaz.*     driver STBY, boton Restablecer, LEDs, buzzer
+//   interfaz.*     driver STBY, LEDs, buzzer
 //   nfc.*          RC522
 //   enlace.*       UART con la Raspberry Pi
 //
@@ -39,7 +39,7 @@
 
 // Los nombres son los que se envian en la trama ESTADO y los que muestra el panel web.
 enum Estado {
-  PAUSA,               // banda detenida esperando el boton Restablecer/Arranque (al encender)
+  PAUSA,               // banda detenida esperando Arrancar en el panel o 'r' en el Monitor (al encender)
   ESPERA,              // banda en marcha, sin pieza en inspeccion
   LECTURA_NFC,         // banda detenida, leyendo la etiqueta (maximo 1.5 s)
   CLASIFICANDO,        // compuerta moviendose a su posicion
@@ -60,7 +60,6 @@ Ultrasonicos sensores;
 Motor motor;
 Compuerta compuerta;
 DriverMotor driver;
-BotonRestablecer boton;
 Avisos avisos;
 LectorNfc nfc;
 Enlace enlace;
@@ -108,6 +107,7 @@ void guardarContadores() {
   prefs.putBytes("contenido", contenido, sizeof(contenido));
 }
 
+// Se llama solo al AGREGAR un evento a la cola (no al recibir su ACK; ver enlace.cpp).
 void guardarPendientes() { prefs.putBytes("pend", enlace.cola().datos(), ColaPendientes::tamDatos()); }
 
 // Verde = operacion normal, amarillo = espera/pausa, rojo = error o emergencia.
@@ -145,7 +145,7 @@ void entrarEmergencia(const char* origen) {
   compuerta.posicionar('R');
   avisos.buzzer(BUZZER_INTERMITENTE);
   Serial.printf("\n!! PARO DE EMERGENCIA (%s): banda detenida y compuerta al centro.\n", origen);
-  Serial.println("!! La pieza en curso NO se registra. Presiona Restablecer para reanudar.");
+  Serial.println("!! La pieza en curso NO se registra. Pulsa Arrancar en el panel o 'r' en el Monitor Serial.");
   enlace.alerta("EMERGENCIA", origen);
   cambiarEstado(EMERGENCIA);
 }
@@ -155,45 +155,35 @@ void entrarError(const char* codigo, const char* detalle, const char* explicacio
   compuerta.posicionar('R');
   avisos.buzzer(BUZZER_INTERMITENTE);
   Serial.printf("\n!! %s: %s\n", codigo, explicacion);
-  Serial.println("!! Banda detenida. Retira la pieza y presiona Restablecer.");
+  Serial.println("!! Banda detenida. Retira la pieza. Pulsa Arrancar en el panel o 'r' en el Monitor Serial.");
   enlace.alerta(codigo, detalle);
   cambiarEstado(ERROR);
 }
 
-// Boton Restablecer (o comando 'r' del Monitor Serial).
-void restablecer() {
+// Arrancar / Restablecer: comando RESTABLECER del panel (origen "PANEL") o tecla 'r' del Monitor
+// Serial (origen "MONITOR"). Solo actua en PAUSA, ERROR y EMERGENCIA.
+void restablecer(const char* origen) {
   switch (estado) {
     case PAUSA:
-      Serial.println(">> Arranque: banda en marcha.");
-      enlace.alerta("ARRANQUE");
+      Serial.printf(">> Arranque (%s): banda en marcha.\n", origen);
+      enlace.alerta("ARRANQUE", origen);
       tPrimeraDeteccion = 0;
       motor.iniciar(PWM_BANDA_PCT);
       cambiarEstado(ESPERA);
       return;
-
-    case PAUSA_CONTENEDOR: {
-      // Confirmacion local del vaciado (sirve aunque la Raspberry Pi este apagada)
-      int i = indice(categoriaActual);
-      contenido[i] = 0;
-      guardarContadores();
-      enviarContenedores();
-      char det[2] = {categoriaActual, '\0'};
-      enlace.alerta("VACIADO", det);
-      Serial.printf(">> Contenedor %c marcado como vaciado (boton local).\n", categoriaActual);
-      return;   // el ciclo continua solo en la siguiente vuelta
-    }
 
     case ERROR:
     case EMERGENCIA:
       if (sensores.presente(SENSOR_INSPECCION) || sensores.presente(SENSOR_SALIDA)) {
         Serial.println("Todavia hay una pieza frente a un sensor: retirala primero.");
         avisos.buzzer(BUZZER_CORTO);
+        enlace.alerta("RESTABLECER_RECHAZADO", "PIEZA_PRESENTE");
         return;
       }
       avisos.buzzer(BUZZER_APAGADO);
       compuerta.posicionar('R');
-      enlace.alerta("RESTABLECIDO");
-      Serial.println(">> Restablecido: banda en marcha.");
+      enlace.alerta("RESTABLECIDO", origen);
+      Serial.printf(">> Restablecido (%s): banda en marcha.\n", origen);
       tPrimeraDeteccion = 0;
       avisoJuntas = false;
       motor.iniciar(PWM_BANDA_PCT);
@@ -202,7 +192,16 @@ void restablecer() {
 
     default:
       Serial.println("No hay nada que restablecer en este estado.");
+      enlace.alerta("RESTABLECER_RECHAZADO", "ESTADO");
   }
+}
+
+// Vacia el contenedor de la categoria. Si el ciclo estaba en PAUSA_CONTENEDOR, continua solo en la
+// siguiente vuelta de cicloClasificacion() porque ya hay espacio.
+void vaciarContenedor(char categoria) {
+  contenido[indice(categoria)] = 0;
+  guardarContadores();
+  enviarContenedores();
 }
 
 // ================================================================ Comandos de la Raspberry Pi
@@ -223,9 +222,7 @@ void alRecibirComando(const proto::Comando& c) {
       break;
     }
     case proto::CMD_VACIADO: {
-      contenido[indice(c.categoria)] = 0;
-      guardarContadores();
-      enviarContenedores();
+      vaciarContenedor(c.categoria);
       Serial.printf(">> Contenedor %c vaciado (desde el panel)\n", c.categoria);
       break;
     }
@@ -239,6 +236,9 @@ void alRecibirComando(const proto::Comando& c) {
     }
     case proto::CMD_PARO:
       if (estado != EMERGENCIA) entrarEmergencia("PANEL");
+      break;
+    case proto::CMD_RESTABLECER:
+      restablecer("PANEL");
       break;
     default:
       break;
@@ -309,9 +309,6 @@ void cicloClasificacion() {
         break;
       }
       if (tPrimeraDeteccion == 0) tPrimeraDeteccion = millis();
-#if RETARDO_PARO_MS > 0
-      if (millis() - tPrimeraDeteccion < RETARDO_PARO_MS) break;
-#endif
 
       motor.detener();
       tDeteccion = tPrimeraDeteccion;
@@ -325,7 +322,7 @@ void cicloClasificacion() {
 
     case LECTURA_NFC: {
       bool leido = false;
-      if (millis() - tUltimaLectura >= 30) {
+      if (millis() - tUltimaLectura >= NFC_SONDEO_LECTURA_MS) {
         tUltimaLectura = millis();
         leido = nfc.leerUid(uidActual);
       }
@@ -343,6 +340,7 @@ void cicloClasificacion() {
       }
       Serial.printf("  UID %s (%lu ms) -> categoria %c, %s\n", uidActual, enEstado, categoriaActual,
                     nombreMotivo(motivoActual));
+      enlace.lectura(uidActual, categoriaActual, motivoActual);
 
       int i = indice(categoriaActual);
       if (contenido[i] >= capacidad[i]) {
@@ -444,7 +442,15 @@ void atenderMonitor() {
   switch (c) {
     case 's': imprimirEstado(); break;
     case 't': imprimirTabla(); break;
-    case 'r': restablecer(); break;   // equivale al boton Restablecer
+    case 'r': restablecer("MONITOR"); break;   // equivale a Arrancar/Restablecer del panel
+    case 'v':
+      if (estado == PAUSA_CONTENEDOR) {
+        vaciarContenedor(categoriaActual);
+        Serial.printf(">> Contenedor %c vaciado (Monitor Serial)\n", categoriaActual);
+      } else {
+        Serial.println("Solo se vacia con un contenedor lleno; desde el panel usa Vaciar.");
+      }
+      break;
     case 'e':
       if (estado != EMERGENCIA) entrarEmergencia("MONITOR");
       break;
@@ -454,7 +460,7 @@ void atenderMonitor() {
       break;
     case 'd':
       verDistancias = !verDistancias;
-      Serial.println(verDistancias ? "Distancias visibles (cada 500 ms)" : "Distancias ocultas");
+      Serial.printf(verDistancias ? "Distancias visibles (cada %d ms)\n" : "Distancias ocultas\n", DISTANCIAS_MS);
       break;
     case 'a': registrarEtiqueta('A'); break;   // ultima etiqueta leida -> izquierda
     case 'b': registrarEtiqueta('B'); break;   // -> derecha
@@ -470,7 +476,8 @@ void atenderMonitor() {
       break;
     case 'h':
     case '?':
-      Serial.println("Comandos: r=arranque/restablecer  e=emergencia  s=estado  d=distancias  t=tabla");
+      Serial.println("Comandos: r=arranque/restablecer  e=emergencia  v=vaciar contenedor lleno  s=estado");
+      Serial.println("          d=distancias  t=tabla");
       Serial.println("          a=etiqueta->A(izq)  b=etiqueta->B(der)  n=etiqueta->rechazo  x=borrar tabla");
       Serial.println("          i=servos izq  o=servos der  c=servos centro (prueba manual)");
       Serial.println("          l=tramas UART (solo con Raspberry Pi)");
@@ -483,16 +490,16 @@ void atenderMonitor() {
 void sondearEtiquetas() {
 #if MODO_SOLO_ESP32
   if (estado != PAUSA && estado != ESPERA) return;
-  if (millis() - tSondeoNfc < 150) return;
+  if (millis() - tSondeoNfc < NFC_SONDEO_MS) return;
   tSondeoNfc = millis();
   // Pasados 1.5 s del giro de prueba, la compuerta regresa al centro
-  if (tGiroPrueba && millis() - tGiroPrueba >= 1500) {
+  if (tGiroPrueba && millis() - tGiroPrueba >= GIRO_PRUEBA_MS) {
     compuerta.posicionar('R');
     tGiroPrueba = 0;
   }
   char uid[MAX_UID + 1];
   if (!nfc.leerUid(uid)) return;
-  bool mismaPresentacion = strcmp(uid, ultimoUid) == 0 && millis() - tEtiquetaVista < 800;
+  bool mismaPresentacion = strcmp(uid, ultimoUid) == 0 && millis() - tEtiquetaVista < MISMA_ETIQUETA_MS;
   tEtiquetaVista = millis();
   if (mismaPresentacion) return;   // la misma etiqueta sigue frente al lector
   strcpy(ultimoUid, uid);
@@ -520,7 +527,7 @@ void registrarEtiqueta(char cat) {
 
 void mostrarDistancias() {
   static unsigned long t = 0;
-  if (!verDistancias || millis() - t < 500) return;
+  if (!verDistancias || millis() - t < DISTANCIAS_MS) return;
   t = millis();
   Serial.printf("  [HC-SR04] inspeccion %.1f cm %s | salida %.1f cm %s\n", sensores.distancia(SENSOR_INSPECCION),
                 sensores.presente(SENSOR_INSPECCION) ? "PIEZA" : "libre", sensores.distancia(SENSOR_SALIDA),
@@ -544,7 +551,9 @@ const char* motivoReinicio() {
 }
 
 void cargarMemoria() {
-  prefs.begin("banda", false);
+  if (!prefs.begin("banda", false)) {
+    Serial.println("ADVERTENCIA: no se pudo abrir la memoria NVS; no se guardaran contadores ni tabla.");
+  }
   secuencia = prefs.getUInt("seq", 0);
   if (prefs.getBytesLength("conteo") == sizeof(conteo)) prefs.getBytes("conteo", &conteo, sizeof(conteo));
   if (prefs.getBytesLength("contenido") == sizeof(contenido)) prefs.getBytes("contenido", contenido, sizeof(contenido));
@@ -574,7 +583,6 @@ void setup() {
   compuerta.begin();      // centro
   avisos.begin();
   driver.begin();         // habilita STBY: el motor sigue parado porque PWM = 0
-  boton.begin();
   delay(200);
 
   Serial.println();
@@ -602,7 +610,7 @@ void setup() {
 #if MODO_SOLO_ESP32
   Serial.println("MODO SOLO ESP32 (sin Raspberry Pi). Acerca etiquetas al RC522 para registrarlas.");
 #endif
-  Serial.println("Banda detenida. Presiona Restablecer (o 'r') para arrancar. 'h' = ayuda.");
+  Serial.println("Banda detenida. Pulsa Arrancar en el panel o 'r' en el Monitor Serial. 'h' = ayuda.");
 
   enableLoopWDT();   // si loop() se traba mas de ~5 s, el watchdog reinicia el ESP32
 }
@@ -615,7 +623,6 @@ void loop() {
     enviarContenedores();
   }
 
-  if (boton.pulsado()) restablecer();
   cicloClasificacion();
 
   avisos.actualizar();

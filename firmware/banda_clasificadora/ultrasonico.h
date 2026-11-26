@@ -21,7 +21,6 @@ class Ultrasonicos {
   bool presente(SensorId s) const { return filtro_[s].presente(); }
   // Ultima distancia medida en cm, o -1 si no hubo eco valido.
   float distancia(SensorId s) const { return ultima_[s]; }
-  uint32_t mediciones(SensorId s) const { return cuenta_[s]; }
 
  private:
   void disparar(int s);
@@ -29,7 +28,6 @@ class Ultrasonicos {
 
   FiltroPresencia filtro_[2] = {FiltroPresencia(2, 3), FiltroPresencia(2, 3)};
   float ultima_[2] = {-1, -1};
-  uint32_t cuenta_[2] = {0, 0};
   int actual_ = 0;
   unsigned long tVentana_ = 0;
   int descartes_ = 0;

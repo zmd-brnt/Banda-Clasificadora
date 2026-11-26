@@ -69,6 +69,12 @@ void Enlace::enviarEvento(Evento& e) {
   if (e.envios < 255) e.envios++;
 }
 
+void Enlace::lectura(const char* uid, char categoria, uint8_t motivo) {
+  char cuerpo[48];
+  snprintf(cuerpo, sizeof(cuerpo), "LECTURA,%s,%c,%s", uid, categoria, nombreMotivo(motivo));
+  enviar(cuerpo);
+}
+
 void Enlace::pieza(uint32_t seq, const char* uid, char categoria, uint8_t motivo, uint32_t ciclo_ms) {
 #if MODO_SOLO_ESP32
   (void)seq; (void)uid; (void)categoria; (void)motivo; (void)ciclo_ms;
@@ -123,7 +129,8 @@ void Enlace::procesar(char* linea) {
     case proto::CMD_ACK:
       if (cola_.quitar(c.numero)) {
         Serial.printf("  [ACK] seq %lu confirmado. Pendientes: %d\n", (unsigned long)c.numero, cola_.cantidad());
-        if (alCambiar_) alCambiar_();
+        // No se guarda en NVS: tras un reinicio se puede reenviar un evento ya confirmado;
+        // la Pi lo descarta como duplicado y responde ACK.
       }
       break;   // ACK de algo que ya no esta pendiente (duplicado): se ignora
     case proto::CMD_VIVO:
