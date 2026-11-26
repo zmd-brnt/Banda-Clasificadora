@@ -204,29 +204,29 @@ def cmd_restablecer():
 
 # codigo -> (nivel, mensaje). nivel: critico | advertencia | info
 ALERTAS = {
-    "REINICIO": ("advertencia", "El ESP32 arranco ({detalle})."),
+    "REINICIO": ("advertencia", "El ESP32 arrancó ({detalle})."),
     "ARRANQUE": ("info", "Banda puesta en marcha (desde {detalle})."),
     "ATASCO": ("critico", "Atasco ({detalle}): banda detenida. Retira la pieza y pulsa Arrancar / Restablecer en el panel."),
-    "SIN_SALIDA": ("critico", "La pieza no llego al sensor de salida a tiempo: banda detenida. "
+    "SIN_SALIDA": ("critico", "La pieza no llegó al sensor de salida a tiempo: banda detenida. "
                               "Revisa la compuerta y pulsa Arrancar / Restablecer en el panel."),
-    "PIEZAS_JUNTAS": ("advertencia", "Llego otra pieza antes de terminar la anterior."),
-    "SALIDA_INESPERADA": ("advertencia", "Paso una pieza por la salida sin detectarse en inspeccion (no se registro)."),
+    "PIEZAS_JUNTAS": ("advertencia", "Llegó otra pieza antes de terminar la anterior."),
+    "SALIDA_INESPERADA": ("advertencia", "Pasó una pieza por la salida sin detectarse en inspección (no se registró)."),
     "EMERGENCIA": ("critico", "Paro de emergencia ({detalle}). Suelta el paro y pulsa Arrancar / Restablecer en el panel."),
     "RESTABLECIDO": ("info", "Sistema restablecido (desde {detalle})."),
     "RESTABLECER_RECHAZADO": ("advertencia", "No se pudo restablecer: {detalle}."),
-    "CONTENEDOR_LLENO": ("advertencia", "Contenedor {detalle} lleno: vacialo para continuar."),
+    "CONTENEDOR_LLENO": ("advertencia", "Contenedor {detalle} lleno: vacíalo para continuar."),
     "VACIADO": ("info", "Contenedor {detalle} vaciado."),
-    "NFC_FALLA": ("critico", "El ESP32 no detecta el lector RC522: todas las piezas iran a rechazo."),
-    "PENDIENTES_PERDIDOS": ("critico", "Se lleno la cola de eventos del ESP32: se perdio el evento seq {detalle}."),
+    "NFC_FALLA": ("critico", "El ESP32 no detecta el lector RC522: todas las piezas irán a rechazo."),
+    "PENDIENTES_PERDIDOS": ("critico", "Se llenó la cola de eventos del ESP32: se perdió el evento seq {detalle}."),
     "SEQ_NO_DISPONIBLE": ("advertencia", "El ESP32 ya no tiene el evento seq {detalle}: no se puede recuperar."),
     "SYNC_OK": ("info", "Tabla local del ESP32 actualizada (v{detalle})."),
-    "SYNC_INVALIDO": ("advertencia", "El ESP32 rechazo la tabla enviada (formato invalido)."),
+    "SYNC_INVALIDO": ("advertencia", "El ESP32 rechazó la tabla enviada (formato inválido)."),
 }
 
 
 _ORIGENES = {"PANEL": "el panel", "MONITOR": "el Monitor Serial"}
 _RECHAZOS = {
-    "PIEZA_PRESENTE": "hay una pieza frente a un sensor, retirala",
+    "PIEZA_PRESENTE": "hay una pieza frente a un sensor, retírala",
     "ESTADO": "en este estado no hay nada que restablecer",
 }
 
@@ -234,9 +234,9 @@ _RECHAZOS = {
 def describir_alerta(codigo, detalle):
     nivel, plantilla = ALERTAS.get(codigo, ("advertencia", "Alerta del ESP32: {codigo} {detalle}"))
     if codigo == "REINICIO" and detalle == "BROWNOUT":
-        return "critico", "El ESP32 se reinicio por CAIDA DE VOLTAJE (brownout). Revisa la alimentacion."
+        return "critico", "El ESP32 se reinició por CAÍDA DE VOLTAJE (brownout). Revisa la alimentación."
     if codigo == "REINICIO" and detalle == "WATCHDOG":
-        return "critico", "El ESP32 se reinicio por el watchdog (el programa se trabo)."
+        return "critico", "El ESP32 se reinició por el watchdog (el programa se trabó)."
     if codigo in ("ARRANQUE", "RESTABLECIDO"):
         detalle = _ORIGENES.get(detalle, detalle)
     elif codigo == "RESTABLECER_RECHAZADO":

@@ -127,7 +127,7 @@ class Supervisor:
                 self.enlace_ok = False
                 self.alerta("critico", "ENLACE_CAIDO",
                             "Sin tramas del ESP32. Sigue clasificando con su tabla local; "
-                            "los eventos llegaran al reconectar.")
+                            "los eventos llegarán al reconectar.")
                 self.publicar({"tipo": "ENLACE", "ok": False})
 
     # ------------------------------------------------------------------ manejadores
@@ -148,7 +148,7 @@ class Supervisor:
             faltan = faltan[:MAX_REENVIOS_POR_HUECO]
             if faltan:
                 self.alerta("advertencia", "UART_HUECO",
-                            f"Faltan eventos seq {', '.join(map(str, faltan))}; se pidio su reenvio.")
+                            f"Faltan eventos seq {', '.join(map(str, faltan))}; se pidió su reenvío.")
                 for s in faltan:
                     self._solicitados.add(s)
                     self.stats["reenvios_pedidos"] += 1
@@ -181,8 +181,8 @@ class Supervisor:
                 nueva = self.db.nueva_epoca()
                 self._solicitados.clear()
                 self.alerta("advertencia", "NUMERACION_REINICIADA",
-                            f"El ESP32 reporta ultimo seq {m['ultimo_seq']} pero ya se registraron mayores: "
-                            f"perdio su memoria. Se inicia la epoca {nueva} del historial.")
+                            f"El ESP32 reporta último seq {m['ultimo_seq']} pero ya se registraron mayores: "
+                            f"perdió su memoria. Se inicia la época {nueva} del historial.")
 
         if self.version_esp32 != version and ahora - self._ultimo_sync >= SYNC_MIN_S:
             self.sincronizar(ahora)
@@ -236,7 +236,7 @@ class Supervisor:
                 ok = self.enviar(protocolo.cmd_restablecer())
             elif tipo == "PARO":
                 ok = self.enviar(protocolo.cmd_paro())
-                self.alerta("critico", "PARO_PANEL", "Se pidio un paro de emergencia desde el panel web.")
+                self.alerta("critico", "PARO_PANEL", "Se pidió un paro de emergencia desde el panel web.")
             else:
                 return False, f"comando desconocido: {tipo!r}"
         except (protocolo.ErrorProtocolo, TypeError, ValueError) as e:
