@@ -17,7 +17,7 @@ Componentes, alimentación, pines y cableado del prototipo. Los pines salen de [
 | Indicadores | 3 LED (verde, amarillo, rojo) y buzzer activo | El buzzer va por un transistor NPN |
 | Alimentación | Fuente de 5 V y 3 A para el ESP32 y los actuadores; fuente de 5 V y 2.5 A para la Pi | |
 
-No hay pantalla, sensores infrarrojos ni botones físicos: el arranque, el restablecimiento y el paro de emergencia se piden desde el panel web ([panel-web.md](panel-web.md)) o con el Monitor Serial del ESP32.
+No hay pantalla ni botones físicos: el arranque, el restablecimiento y el paro de emergencia se piden desde el panel web ([panel-web.md](panel-web.md)) o con el Monitor Serial del ESP32.
 
 ## 2. Alimentación
 
