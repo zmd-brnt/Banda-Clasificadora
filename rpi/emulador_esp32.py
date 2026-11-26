@@ -285,7 +285,7 @@ def main():
                 emu.caido_hasta = ahora + 10
                 print("Enlace caido 10 s")
             elif tecla == "e":
-                emu.emergencia("BOTON", ahora)
+                emu.emergencia("MONITOR", ahora)
             elif tecla == "r":
                 emu.restablecer(ahora)
             elif tecla == "n":
