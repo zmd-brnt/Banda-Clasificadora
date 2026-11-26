@@ -17,6 +17,7 @@ export function botonPrincipal(modelo) {
 // Razon visible cuando los botones que escriben al ESP32 estan deshabilitados; null si se pueden usar.
 export function razonSinEnlace(modelo) {
   if (!modelo.conectado) return "Sin conexión con el servidor de la banda.";
+  if (!modelo.sincronizado) return "Esperando datos actuales de la banda.";
   if (!modelo.enlaceOk) return "El enlace con el ESP32 está caído.";
   return null;
 }

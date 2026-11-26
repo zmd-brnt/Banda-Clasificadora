@@ -1,27 +1,38 @@
 // Conexion compartida de las vistas: instantanea inicial, eventos en vivo y reintentos.
 // La vista conserva su modelo; este modulo lo lee y lo reemplaza mediante leer() y fijar().
-import { aplicarInstantanea, aplicarEvento } from "./estado.js";
+import { aplicarInstantanea, aplicarEvento, eventoLocal, reaplicarEventos } from "./estado.js";
 import { obtenerEstado, escucharEventos } from "./api.js";
 
 const TIMEOUT_ESTADO_MS = 4000;
 const REINTENTO_MS = 2000;
+const MAX_PENDIENTES = 200;
 
 // alEvento(ev, antes): ya aplicado al modelo; antes es el estado previo.
 // alCambiar(): cambio general (instantanea o conexion): la vista debe redibujar todo.
 export function conectarPanel({ leer, fijar, alEvento, alCambiar }) {
   let pidiendo = false;
+  let reintento = null;
+  let pendientes = [];   // eventos que llegan mientras no hay instantanea vigente
+
+  function programarReintento() {
+    clearTimeout(reintento);
+    reintento = setTimeout(sincronizar, REINTENTO_MS);
+  }
 
   async function sincronizar() {
     if (pidiendo) return;
+    clearTimeout(reintento);
     pidiendo = true;
     try {
       const inst = await obtenerEstado(TIMEOUT_ESTADO_MS);
-      fijar(aplicarInstantanea(leer(), inst, Date.now()));
+      const base = aplicarInstantanea(leer(), inst, Date.now());
+      fijar(reaplicarEventos(base, inst, pendientes));
+      pendientes = [];
     } catch {
-      // Sin respuesta: se conserva el modelo, pero la vista queda marcada sin enlace
+      // Sin respuesta: el modelo queda marcado como no sincronizado (la vista lo atenua)
       // y se reintenta mientras la conexion siga abierta.
-      fijar({ ...leer(), enlaceOk: false });
-      if (leer().conectado) setTimeout(sincronizar, REINTENTO_MS);
+      fijar({ ...leer(), sincronizado: false });
+      if (leer().conectado) programarReintento();
     } finally {
       pidiendo = false;
       alCambiar();
@@ -30,15 +41,19 @@ export function conectarPanel({ leer, fijar, alEvento, alCambiar }) {
 
   return escucharEventos(
     (ev) => {
+      if (!leer().sincronizado) {   // sin instantanea vigente: se guarda para reaplicarlo despues de ella
+        pendientes.push({ ev, llegada: Date.now() });
+        if (pendientes.length > MAX_PENDIENTES) pendientes.shift();
+        return;
+      }
       const antes = leer().estado;
-      let m = aplicarEvento(leer(), ev);
-      // El reloj de la Pi puede diferir del navegador: el cambio acaba de ocurrir, se mide desde ahora.
-      if (ev.tipo === "ESTADO") m = { ...m, estadoDesde: Date.now() };
-      fijar(m);
+      fijar(aplicarEvento(leer(), eventoLocal(ev, Date.now())));
       alEvento(ev, antes);
     },
     (conectado) => {
-      fijar({ ...leer(), conectado });
+      pendientes = [];
+      clearTimeout(reintento);
+      fijar({ ...leer(), conectado, sincronizado: false });
       alCambiar();
       if (conectado) sincronizar();
     },

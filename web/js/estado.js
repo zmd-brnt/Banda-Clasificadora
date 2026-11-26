@@ -5,10 +5,41 @@ const ESTADOS_SIN_PIEZA = ["ESPERA", "PAUSA", "ERROR", "EMERGENCIA"];
 
 export function crearModelo() {
   return {
-    conectado: false, enlaceOk: false, estado: null, estadoDesde: null, piezaActual: null,
+    conectado: false, enlaceOk: false, sincronizado: false, estado: null, estadoDesde: null, piezaActual: null,
     contenedores: { A: { contenido: 0, capacidad: 0 }, B: { contenido: 0, capacidad: 0 }, R: { contenido: 0, capacidad: 0 } },
     piezas: [], alertas: [], etiquetas: [],
   };
+}
+
+// Copia del registro con su ts (reloj de la Pi) pasado al reloj local.
+function aLocal(r, offset) {
+  return r && r.ts != null ? { ...r, ts: r.ts - offset } : r;
+}
+
+// Hay datos actuales solo con servidor alcanzable, enlace con el ESP32 y una instantanea exitosa.
+export function enVivo(modelo) {
+  return !!(modelo.conectado && modelo.enlaceOk && modelo.sincronizado);
+}
+
+// Eventos recibidos mientras la instantanea estaba en camino: [{ev, llegada}] con ev tal como lo envio la Pi.
+// Se reaplican sobre la instantanea solo si son posteriores a ella (servidor_ahora, mismo reloj que ev.ts),
+// sin duplicar piezas ni alertas que la instantanea ya trae. El ts de los eventos pasa al reloj local (llegada).
+export function reaplicarEventos(modelo, inst, pendientes) {
+  let m = modelo;
+  for (const { ev, llegada } of pendientes) {
+    if (inst.servidor_ahora != null && ev.ts != null && ev.ts < inst.servidor_ahora) continue;
+    if (ev.tipo === "PIEZA" && m.piezas.some((p) => p.seq === ev.seq && p.epoca === ev.epoca)) continue;
+    if (ev.tipo === "ALERTA" && m.alertas.some((a) => a.id === ev.id)) continue;
+    m = aplicarEvento(m, eventoLocal(ev, llegada));
+  }
+  return m;
+}
+
+// Evento en vivo con las marcas de tiempo en el reloj del navegador (el de la Pi puede no tener RTC).
+export function eventoLocal(ev, llegada) {
+  if (ev.tipo === "ESTADO") return { ...ev, desde: llegada, ts: llegada };
+  if (ev.tipo === "PIEZA" || ev.tipo === "ALERTA" || ev.tipo === "LECTURA") return { ...ev, ts: llegada };
+  return ev;
 }
 
 // La instantanea reemplaza todo. Sus piezas vienen ascendentes; el modelo las guarda las mas nuevas primero.
@@ -20,13 +51,14 @@ export function aplicarInstantanea(modelo, inst, ahoraLocal = Date.now()) {
   return {
     ...nuevo,
     conectado: modelo.conectado,
+    sincronizado: true,
     enlaceOk: !!inst.enlace_ok,
     estado: inst.estado ?? null,
     estadoDesde: inst.estado_desde != null ? inst.estado_desde - offset : null,
-    piezaActual: inst.pieza_actual ?? null,
+    piezaActual: inst.pieza_actual ? aLocal(inst.pieza_actual, offset) : null,
     contenedores: { ...nuevo.contenedores, ...(inst.contenedores || {}) },
-    piezas: [...(inst.piezas || [])].reverse().slice(0, MAX_PIEZAS),
-    alertas: [...(inst.alertas || [])],
+    piezas: [...(inst.piezas || [])].reverse().slice(0, MAX_PIEZAS).map((x) => aLocal(x, offset)),
+    alertas: (inst.alertas || []).map((x) => aLocal(x, offset)),
     etiquetas: [...(inst.etiquetas || [])],
   };
 }

@@ -1,6 +1,6 @@
 // Vista de operacion: controla la banda real desde un celular o laptop de la misma red.
 import { ESTADOS, CATEGORIA } from "./textos.js";
-import { crearModelo, casiLleno } from "./estado.js";
+import { crearModelo, enVivo, casiLleno } from "./estado.js";
 import { conectarPanel } from "./conexion.js";
 import { enviarComando, registrarEtiqueta, borrarEtiqueta, reconocerAlerta } from "./api.js";
 import { botonPrincipal, razonSinEnlace, rechazoVigente, CONFIRMACION, marcarReconocidas } from "./operacion_logica.js";
@@ -64,7 +64,7 @@ async function ejecutar(promesa, exito) {
 
 // ---- render ----
 function renderCabecera() {
-  const vivo = modelo.conectado && modelo.enlaceOk;
+  const vivo = enVivo(modelo);
   const def = ESTADOS[modelo.estado];
   $("txt-estado").textContent = `Estado: ${def ? def.nombre : "sin datos"}`;
   $("punto-estado").className = !modelo.estado ? "neutro" : def?.tipo === "error" ? "mal" : def?.tipo === "espera" ? "aviso" : "";

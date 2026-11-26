@@ -1,6 +1,6 @@
 // Vista de presentacion: refleja la banda en tiempo real y nunca muestra datos viejos como actuales.
 import { ESTADOS, CICLO, CATEGORIA, siguiente } from "./textos.js";
-import { crearModelo, tiempoEnEstado, casiLleno } from "./estado.js";
+import { crearModelo, enVivo, tiempoEnEstado, casiLleno } from "./estado.js";
 import { conectarPanel } from "./conexion.js";
 import { crearEscena, bandaEnMarcha } from "./escena.js";
 
@@ -24,7 +24,7 @@ const hora = (ms) => (ms == null ? "" : new Date(ms).toLocaleTimeString("es", { 
 
 // ---- render por partes ----
 function renderCabecera() {
-  const vivo = modelo.conectado && modelo.enlaceOk;
+  const vivo = enVivo(modelo);
   $("raiz").classList.toggle("sin-enlace", !vivo);
   $("banner").hidden = vivo;
   $("punto-enlace").className = vivo ? "" : "mal";
@@ -47,7 +47,7 @@ function renderEstado() {
 }
 
 function renderTiempo() {
-  const s = modelo.conectado && modelo.enlaceOk ? tiempoEnEstado(modelo, Date.now()) : null;
+  const s = enVivo(modelo) ? tiempoEnEstado(modelo, Date.now()) : null;
   $("est-tiempo").textContent = s == null ? "-" : `${s.toFixed(1)} s`;
 }
 
@@ -106,7 +106,7 @@ function renderEscena() {
     estado: modelo.estado,
     categoriaPieza: modelo.piezaActual?.categoria ?? null,
     contenedores: modelo.contenedores,
-    enMarcha: modelo.conectado && modelo.enlaceOk && bandaEnMarcha(modelo.estado),
+    enMarcha: enVivo(modelo) && bandaEnMarcha(modelo.estado),
   });
 }
 

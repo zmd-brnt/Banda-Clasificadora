@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { crearModelo } from "../../../web/js/estado.js";
 import { botonPrincipal, razonSinEnlace, rechazoVigente, marcarReconocidas } from "../../../web/js/operacion_logica.js";
 
-const con = (cambios) => ({ ...crearModelo(), conectado: true, enlaceOk: true, ...cambios });
+const con = (cambios) => ({ ...crearModelo(), conectado: true, enlaceOk: true, sincronizado: true, ...cambios });
 
 test("PAUSA ofrece Arrancar", () => {
   assert.deepEqual(botonPrincipal(con({ estado: "PAUSA" })), { accion: "ARRANCAR", categoria: null, texto: "Arrancar" });
@@ -26,6 +26,7 @@ test("razon sin enlace", () => {
   assert.equal(razonSinEnlace(con({})), null);
   assert.match(razonSinEnlace(con({ conectado: false })), /servidor/);
   assert.match(razonSinEnlace(con({ enlaceOk: false })), /ESP32/);
+  assert.match(razonSinEnlace(con({ sincronizado: false })), /datos actuales/);
 });
 test("rechazo vigente: ignora reconocidas y descartadas, toma la mas nueva", () => {
   const al = (id, codigo, reconocida = false) => ({ id, codigo, reconocida, mensaje: "m" + id });
