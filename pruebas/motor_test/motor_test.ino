@@ -28,7 +28,7 @@
 #define RESOL 10
 #define CANAL 2          // solo core 2.x
 
-#define PWM_BANDA_PCT 60  // [PROVISIONAL] igual que config.h; ajustar aqui y copiarlo alli
+#define PWM_BANDA_PCT 100 // [PROVISIONAL] igual que config.h; ajustar aqui y copiarlo alli
 #define PASO_AUTO_MS  4000
 
 void pwmIniciar() {

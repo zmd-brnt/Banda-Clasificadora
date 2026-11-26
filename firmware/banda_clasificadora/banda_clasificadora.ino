@@ -39,7 +39,7 @@
 
 // Los nombres son los que se envian en la trama ESTADO y los que muestra el panel web.
 enum Estado {
-  PAUSA,               // banda detenida esperando Arrancar en el panel o 'r' en el Monitor (al encender)
+  PAUSA,               // estado transitorio al encender: setup() arranca la banda enseguida
   ESPERA,              // banda en marcha, sin pieza en inspeccion
   LECTURA_NFC,         // banda detenida, leyendo la etiqueta (maximo 1.5 s)
   CLASIFICANDO,        // compuerta moviendose a su posicion
@@ -290,11 +290,11 @@ void cicloClasificacion() {
         avisoSalidaInesperada = false;
       }
 
-      if (!sensores.presente(SENSOR_INSPECCION)) {
-        tPrimeraDeteccion = 0;
-        break;
-      }
+      // Con AVANCE_ANTES_LECTURA_MS > 0 la banda sigue unos ms tras ver la pieza, para que la etiqueta
+      // llegue a la antena; una vez detectada no hace falta que siga frente al sensor.
+      if (!sensores.presente(SENSOR_INSPECCION) && tPrimeraDeteccion == 0) break;
       if (tPrimeraDeteccion == 0) tPrimeraDeteccion = millis();
+      if (millis() - tPrimeraDeteccion < AVANCE_ANTES_LECTURA_MS) break;
 
       motor.detener();
       tDeteccion = tPrimeraDeteccion;
@@ -590,11 +590,12 @@ void setup() {
 
   cambiarEstado(PAUSA);
   enviarContenedores();
+  restablecer("ENCENDIDO");   // la banda arranca sola al encender (PAUSA -> ESPERA con el motor en marcha)
 
 #if MODO_SOLO_ESP32
   Serial.println("MODO SOLO ESP32 (sin Raspberry Pi). Acerca etiquetas al RC522 para registrarlas.");
 #endif
-  Serial.println("Banda detenida. Pulsa Arrancar en el panel o 'r' en el Monitor Serial. 'h' = ayuda.");
+  Serial.println("Banda en marcha. Paro: panel o 'e' en el Monitor Serial. 'h' = ayuda.");
 
   enableLoopWDT();   // si loop() se traba mas de ~5 s, el watchdog reinicia el ESP32
 }

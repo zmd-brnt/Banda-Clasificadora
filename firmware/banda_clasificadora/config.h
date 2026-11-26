@@ -61,7 +61,7 @@
 #define MOTOR_FREQ       20000  // Hz (el TB6612 admite hasta 100 kHz)
 #define MOTOR_RESOL      10     // bits
 #define MOTOR_CANAL      2      // solo para el core ESP32 2.x (otro temporizador que el servo)
-#define PWM_BANDA_PCT    60     // [PROVISIONAL] ciclo de trabajo de la banda en %
+#define PWM_BANDA_PCT    100    // [PROVISIONAL] ciclo de trabajo de la banda en %
 
 // ---------------------------------------------------------------- HC-SR04
 #define MEDICION_MS        50     // ventana por medicion; los dos sensores se miden alternados
@@ -74,11 +74,12 @@
 
 // ---------------------------------------------------------------- Tiempos del ciclo (ms)
 #define LECTURA_NFC_MS      1500  // documento de avance §5
+#define AVANCE_ANTES_LECTURA_MS 500  // [PROVISIONAL] la banda sigue este tiempo tras detectar la pieza, antes de parar y leer
 #define SERVO_MS            400   // tiempo para que la compuerta llegue (integracion_test)
 #define ATASCO_MS           5000  // [PROVISIONAL] "N segundos" del avance §11
 #define SALIDA_TIMEOUT_MS   6000  // [PROVISIONAL] maximo desde que se libera la inspeccion
                                   // hasta que la pieza llega al sensor de salida
-#define RETORNO_CENTRO_MS   1000  // [PROVISIONAL] desde que la pieza pasa la salida hasta
+#define RETORNO_CENTRO_MS   2000  // [PROVISIONAL] desde que la pieza pasa la salida hasta
                                   // regresar la compuerta al centro
 #define CAPACIDAD_INICIAL   15    // piezas por contenedor; se cambia desde el panel
 

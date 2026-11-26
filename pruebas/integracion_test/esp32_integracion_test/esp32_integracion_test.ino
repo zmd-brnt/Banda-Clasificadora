@@ -97,7 +97,7 @@ const bool INVERTIR_S2   = false;
 #define AUSENCIAS_RETIRO      3   // comprobaciones fallidas seguidas para dar la pieza por retirada
 #define ATASCO_MS          5000   // igual que config.h: pieza en el lector mas de este tiempo tras clasificarla -> atasco
 #define TRANSITO_MS        2000   // transito simulado desde el lector hasta el sensor de salida
-#define RETORNO_CENTRO_MS  1000   // espera antes de regresar la compuerta al centro
+#define RETORNO_CENTRO_MS  2000   // espera antes de regresar la compuerta al centro
 #define LATIDO_MS          1000
 #define ENLACE_TIMEOUT_MS  3000   // sin tramas validas de la RPi -> enlace caido
 #define REINTENTO_MS       1000   // reenvio de eventos sin ACK

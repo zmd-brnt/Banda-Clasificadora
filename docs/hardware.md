@@ -154,7 +154,7 @@ Monta los dos servos con el eje hacia el mismo lado; si uno queda al revés se c
 | AO1, AO2 | Terminales del motor TT |
 | PWMB, BIN1, BIN2, BO1, BO2 | Sin conectar |
 
-Con AIN1 en ALTO y AIN2 en BAJO fijos, la banda solo avanza y el firmware solo controla `PWMA` (`PWM_BANDA_PCT` = 60 %, `[PROVISIONAL]`) y `STBY`. Si la banda avanza al revés, intercambia AO1 y AO2 en el motor: ya no se corrige en código. VM mínimo del TB6612: 4.5 V; si la fuente cae por debajo al moverse un servo, el driver se apaga.
+Con AIN1 en ALTO y AIN2 en BAJO fijos, la banda solo avanza y el firmware solo controla `PWMA` (`PWM_BANDA_PCT` = 100 %, `[PROVISIONAL]`) y `STBY`. Si la banda avanza al revés, intercambia AO1 y AO2 en el motor: ya no se corrige en código. VM mínimo del TB6612: 4.5 V; si la fuente cae por debajo al moverse un servo, el driver se apaga.
 
 ## 6. Paro de emergencia
 

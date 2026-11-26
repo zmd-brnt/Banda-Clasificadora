@@ -47,7 +47,7 @@ Ciclo de clasificación del ESP32. Fuente de verdad: [`banda_clasificadora.ino`]
 | `LIBERA_INSPECCION` | `ERROR` | La pieza sigue en inspección tras 5 s (`ALERTA,ATASCO,INSPECCION`) |
 | `CONFIRMA_SALIDA` | `RETORNO` | La pieza pasó por el sensor de salida. Se cuenta, se guarda en memoria y se envía `PIEZA` |
 | `CONFIRMA_SALIDA` | `ERROR` | La pieza se queda 5 s frente a la salida (`ALERTA,ATASCO,SALIDA`) o no llega en 6 s (`ALERTA,SIN_SALIDA`) |
-| `RETORNO` | `ESPERA` | Pasó 1 s (`RETORNO_CENTRO_MS`). La compuerta vuelve al centro |
+| `RETORNO` | `ESPERA` | Pasaron 2 s (`RETORNO_CENTRO_MS`). La compuerta vuelve al centro |
 | cualquiera menos `EMERGENCIA` | `EMERGENCIA` | `PARO` o tecla `e`. Detiene el motor, lleva la compuerta al centro y la pieza en curso **no** se registra |
 | `ERROR`, `EMERGENCIA` | `ESPERA` | `RESTABLECER` sin pieza frente a ningún sensor. Envía `ALERTA,RESTABLECIDO,<origen>` |
 
@@ -76,8 +76,8 @@ Todos viven en [`config.h`](../firmware/banda_clasificadora/config.h). Los marca
 | `SERVO_MS` | 400 ms | Tiempo para que la compuerta llegue |
 | `ATASCO_MS` | 5000 ms `[PROVISIONAL]` | Pieza que no sale de inspección, o que se queda frente a la salida |
 | `SALIDA_TIMEOUT_MS` | 6000 ms `[PROVISIONAL]` | Máximo desde que se libera la inspección hasta que la pieza llega a la salida |
-| `RETORNO_CENTRO_MS` | 1000 ms `[PROVISIONAL]` | Desde que la pieza pasa la salida hasta que la compuerta vuelve al centro |
-| `PWM_BANDA_PCT` | 60 % `[PROVISIONAL]` | Velocidad de la banda |
+| `RETORNO_CENTRO_MS` | 2000 ms `[PROVISIONAL]` | Desde que la pieza pasa la salida hasta que la compuerta vuelve al centro |
+| `PWM_BANDA_PCT` | 100 % `[PROVISIONAL]` | Velocidad de la banda |
 | `CAPACIDAD_INICIAL` | 15 piezas | Capacidad de cada contenedor hasta que el panel la cambie (1 a 999) |
 | `MEDICION_MS` | 50 ms | Ventana de cada medición de un HC-SR04 (se miden por turnos) |
 | `UMBRAL_INSP_CM`, `UMBRAL_SALIDA_CM` | 5.0 cm | Distancia igual o menor: hay pieza |
