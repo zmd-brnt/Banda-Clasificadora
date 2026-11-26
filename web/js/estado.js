@@ -27,7 +27,7 @@ export function enVivo(modelo) {
 export function reaplicarEventos(modelo, inst, pendientes) {
   let m = modelo;
   for (const { ev, llegada } of pendientes) {
-    if (inst.servidor_ahora != null && ev.ts != null && ev.ts < inst.servidor_ahora) continue;
+    if (inst.servidor_ahora != null && (ev.ts ?? ev.desde) != null && (ev.ts ?? ev.desde) < inst.servidor_ahora) continue;
     if (ev.tipo === "PIEZA" && m.piezas.some((p) => p.seq === ev.seq && p.epoca === ev.epoca)) continue;
     if (ev.tipo === "ALERTA" && m.alertas.some((a) => a.id === ev.id)) continue;
     m = aplicarEvento(m, eventoLocal(ev, llegada));

@@ -21,12 +21,13 @@ test("reaplica eventos posteriores a la instantanea y descarta los anteriores", 
     contenedores: { A: { contenido: 1, capacidad: 15 } }, piezas: [], alertas: [] };
   const base = aplicarInstantanea({ ...crearModelo(), conectado: true }, inst, 5000);
   const pend = [
-    { ev: { tipo: "ESTADO", estado: "PAUSA", desde: 800, ts: 800 }, llegada: 5001 },          // anterior: se descarta
-    { ev: { tipo: "ESTADO", estado: "LECTURA_NFC", desde: 1100, ts: 1100 }, llegada: 5100 },
-    { ev: { tipo: "CONTENEDORES", contenedores: { A: { contenido: 2, capacidad: 15 } }, ts: 1200 }, llegada: 5200 },
+    { ev: { tipo: "ESTADO", estado: "PAUSA", desde: 800 }, llegada: 5001 },                  // anterior: se descarta
+    { ev: { tipo: "ESTADO", estado: "LECTURA_NFC", desde: 1100 }, llegada: 5100 },
+    { ev: { tipo: "CONTENEDORES", contenedores: { A: { contenido: 2, capacidad: 15 } } }, llegada: 5200 },
   ];
   const m = reaplicarEventos(base, inst, pend);
   assert.equal(m.estado, "LECTURA_NFC");
+  assert.notEqual(m.estado, "PAUSA");
   assert.equal(m.estadoDesde, 5100);
   assert.equal(m.contenedores.A.contenido, 2);
 });
@@ -60,4 +61,34 @@ test("eventos en vivo usan la hora local de llegada", () => {
   assert.equal(eventoLocal({ tipo: "ALERTA", ts: 1 }, 99).ts, 99);
   assert.equal(eventoLocal({ tipo: "ESTADO", estado: "X", desde: 1, ts: 1 }, 99).desde, 99);
   assert.deepEqual(eventoLocal({ tipo: "LATIDO" }, 99), { tipo: "LATIDO" });
+});
+
+test("reconexion con instantanea en vuelo: se descarta la vieja y se pide una nueva", async () => {
+  const fuentes = [];
+  globalThis.EventSource = class { constructor() { fuentes.push(this); } close() {} };
+  const peticiones = [];
+  globalThis.fetch = (ruta) => new Promise((resolve) => peticiones.push({ ruta, resolve }));
+  const respuesta = (estado) => ({ ok: true, json: async () => ({ servidor_ahora: Date.now(), estado, enlace_ok: true, piezas: [], alertas: [] }) });
+  const { conectarPanel } = await import("../../../web/js/conexion.js");
+  let modelo = crearModelo();
+  const con = conectarPanel({ leer: () => modelo, fijar: (m) => { modelo = m; }, alEvento() {}, alCambiar() {} });
+  const esperar = () => new Promise((r) => setImmediate(r));
+  try {
+    fuentes[0].onopen();                       // conecta: instantanea 1 en vuelo
+    assert.equal(peticiones.length, 1);
+    fuentes[0].onerror();                      // cae SSE
+    fuentes[0].onopen();                       // reconecta con la 1 aun en vuelo
+    peticiones[0].resolve(respuesta("VIEJO")); // la 1 responde: fue pedida antes de la reconexion
+    await esperar(); await esperar();
+    assert.equal(peticiones.length, 2, "debe pedirse una instantanea nueva");
+    assert.equal(modelo.sincronizado, false, "la vieja no marca sincronizado");
+    assert.notEqual(modelo.estado, "VIEJO");
+    peticiones[1].resolve(respuesta("NUEVO"));
+    await esperar(); await esperar();
+    assert.equal(modelo.sincronizado, true);
+    assert.equal(modelo.estado, "NUEVO");
+  } finally {
+    con.cerrar();
+    delete globalThis.EventSource; delete globalThis.fetch;
+  }
 });
