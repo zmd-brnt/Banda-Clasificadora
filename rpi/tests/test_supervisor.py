@@ -187,5 +187,55 @@ class TestSupervisor(unittest.TestCase):
         self.assertEqual((c["A"], c["B"], c["R"]), (emu["A"], emu["B"], emu["R"]))
 
 
+class TestEmuladorCiclo(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.b = Banco(os.path.join(self.dir.name, "e.db"))
+        self.b.emu.intervalo = 1.0
+        self.b.correr(1.5)
+
+    def tearDown(self):
+        self.b.db.cerrar()
+        self.dir.cleanup()
+
+    def alertas(self):
+        return [a["codigo"] for a in self.b.db.alertas()]
+
+    def test_emulador_arranca_en_pausa_y_restablecer(self):
+        self.assertEqual(self.b.sup.estado_esp32, "PAUSA")
+        self.b.correr(3)
+        self.assertEqual(self.b.db.piezas(), [])          # en PAUSA no hay ciclos
+        self.b.sup.comando({"cmd": "RESTABLECER"})
+        self.b.correr(0.5)
+        self.assertEqual(self.b.sup.estado_esp32, "ESPERA")
+
+    def test_ciclo_completo_registra_pieza(self):
+        self.b.sup.comando({"cmd": "RESTABLECER"})
+        self.b.tipos_de_eventos()
+        self.b.correr(6)
+        self.assertEqual(len(self.b.db.piezas()), 1)
+        tipos = [e["tipo"] for e in self.b.tipos_de_eventos()]
+        self.assertIn("LECTURA", tipos)
+        self.assertLess(tipos.index("LECTURA"), tipos.index("PIEZA"))
+
+    def test_contenedor_lleno_y_vaciado(self):
+        self.b.emu.capacidad = {"A": 1, "B": 1, "R": 1}
+        self.b.sup.comando({"cmd": "RESTABLECER"})
+        self.b.correr(8)
+        self.assertEqual(self.b.sup.estado_esp32, "PAUSA_CONTENEDOR")
+        self.assertIn("CONTENEDOR_LLENO", self.alertas())
+        self.assertEqual(len(self.b.db.piezas()), 1)
+        self.b.sup.comando({"cmd": "VACIADO", "categoria": "R"})
+        self.b.correr(3)
+        self.assertEqual(len(self.b.db.piezas()), 2)
+
+    def test_restablecer_rechazado_en_espera(self):
+        self.b.sup.comando({"cmd": "RESTABLECER"})
+        self.b.correr(0.5)
+        self.b.sup.comando({"cmd": "RESTABLECER"})
+        self.b.correr(0.5)
+        self.assertIn("RESTABLECER_RECHAZADO", self.alertas())
+
+
 if __name__ == "__main__":
     unittest.main()
