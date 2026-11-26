@@ -10,7 +10,7 @@
 //   TB6612 AIN2 -> GND (fijo)
 //   AO1, AO2    -> motor TT
 //
-// Al encender: el motor arranca SOLO al ciclo de trabajo del firmware (PWM_BANDA_PCT).
+// Al encender: el motor queda detenido (0 %). Pulsa b para el ciclo de trabajo del firmware (PWM_BANDA_PCT).
 //
 // Comandos (Monitor Serial a 115200):
 //   s -> detener      f -> 100 %      b -> PWM_BANDA_PCT (el de la banda en el firmware)
@@ -76,7 +76,7 @@ void setup() {
   Serial.println();
   Serial.println("=== Prueba motor + TB6612 (sin boton de paro) ===");
   Serial.println("s = detener  f = 100 %  b = PWM_BANDA_PCT  0..9 = 0..90 %  d = PWMA fijo en ALTO  a = automatica");
-  velocidad(PWM_BANDA_PCT);       // arranca solo, como la banda del firmware
+  velocidad(0);                   // arranca detenido: espera una tecla (b = PWM_BANDA_PCT)
 }
 
 // Prueba automatica sin bloquear: un paso cada PASO_AUTO_MS, revisado desde loop().
