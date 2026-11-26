@@ -100,6 +100,8 @@ bool interpretarComando(const char* cuerpo, Comando& c) {
     c.tipo = CMD_CAPACIDAD;
   } else if (strcmp(cuerpo, "PARO") == 0) {
     c.tipo = CMD_PARO;
+  } else if (strcmp(cuerpo, "RESTABLECER") == 0) {
+    c.tipo = CMD_RESTABLECER;
   } else {
     return false;
   }

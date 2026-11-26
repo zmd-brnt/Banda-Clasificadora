@@ -215,10 +215,18 @@ static void pruebaDeteccion() {
   VERIFICAR(!f.presente());
 }
 
+static void pruebaComandoRestablecer() {
+  proto::Comando c;
+  VERIFICAR(proto::interpretarComando("RESTABLECER", c) && c.tipo == proto::CMD_RESTABLECER);
+  VERIFICAR(!proto::interpretarComando("RESTABLECER,1", c));
+  VERIFICAR(!proto::interpretarComando("restablecer", c));
+}
+
 int main() {
   pruebaChecksum();
   pruebaValidar();
   pruebaComandos();
+  pruebaComandoRestablecer();
   pruebaTabla();
   pruebaPendientes();
   pruebaDeteccion();

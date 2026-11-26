@@ -33,6 +33,7 @@ enum TipoComando {
   CMD_VACIADO,    // VACIADO,<A|B|R>
   CMD_CAPACIDAD,  // CAPACIDAD,<A|B|R>,<n>   1 <= n <= 999
   CMD_PARO,       // PARO   (paro por software pedido desde el panel)
+  CMD_RESTABLECER, // RESTABLECER  (arranque / salir de ERROR o EMERGENCIA, desde el panel)
 };
 
 struct Comando {
