@@ -1,6 +1,11 @@
-# Unidad de systemd: arranca el supervisor al encender la Raspberry Pi, con el panel nuevo (web2).
-# Es la que esta instalada en la Pi del equipo (usuario enbebidas). Si clonas el repositorio en otra
-# ruta o con otro usuario, ajusta User y las rutas. Ver rpi/README.md §2.
+# Unidad de systemd: arranca el supervisor (UART + base de datos + panel web) al encender la Raspberry Pi.
+#
+# EDITAR antes de instalarla (rpi/README.md, seccion "Arranque automatico"):
+#   User              usuario de la Pi que ejecuta el servicio (debe estar en el grupo dialout)
+#   WorkingDirectory  carpeta rpi/ del repositorio clonado en la Pi
+#   ExecStart         misma carpeta + servidor.py; --puerto es el puerto serie del ESP32
+#                     (/dev/serial0 = UART de la Pi, /dev/ttyUSB0 = cable USB)
+# El panel se sirve por defecto desde ../web (relativo a WorkingDirectory) en el puerto 8080.
 [Unit]
 Description=Supervisor de la banda clasificadora
 After=network.target
@@ -8,7 +13,7 @@ After=network.target
 [Service]
 User=enbebidas
 WorkingDirectory=/home/enbebidas/proyecto/Banda-Clasificadora/rpi
-ExecStart=/usr/bin/python3 /home/enbebidas/proyecto/Banda-Clasificadora/rpi/servidor.py --web ../web2
+ExecStart=/usr/bin/python3 /home/enbebidas/proyecto/Banda-Clasificadora/rpi/servidor.py --puerto /dev/serial0
 Restart=on-failure
 RestartSec=3
 

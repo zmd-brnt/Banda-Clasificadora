@@ -1,39 +1,37 @@
-# Pruebas de Módulos Individuales
+# Pruebas
 
-Cada carpeta contiene una prueba independiente para verificar un componente
-antes de integrar el sistema completo (`firmware/banda_clasificadora`).
+Sketches de prueba por módulo para el ESP32, la prueba de integración y las pruebas del panel. El orden, los criterios de éxito y las pruebas automáticas están en [docs/pruebas.md](../docs/pruebas.md); el cableado, en [docs/hardware.md](../docs/hardware.md).
 
-> Las pruebas `ultrasonico_test`, `motor_test` e `indicadores_test` son **nuevas**:
-> compilan (`arduino-cli`, core esp32 3.3.12) pero **todavía no se han probado en el hardware**.
-> Se eliminaron `oled_test` y `paro_test` (ya no hay pantalla OLED ni botón de paro).
-> El orden y los criterios de éxito están en [docs/conexiones.md](../docs/conexiones.md) §7.
+> Los sketches compilan (`arduino-cli`, core esp32) pero **todavía no se han probado en el hardware montado**. Usan los mismos pines y constantes que [`config.h`](../firmware/banda_clasificadora/config.h): `python3 pruebas/verificar_constantes.py` lo comprueba.
 
-## Orden recomendado
+## Contenido
 
-1. **servo_test** - Compuerta doble: ESP32 + 2 servos (GPIO13 y GPIO12). Calibra los ángulos que usan la integración y el firmware. Sin dependencias externas.
-2. **nfc_test** - Necesita el ESP32 y el RC522. Verifica la conexión SPI.
-3. **ultrasonico_test** - Los dos HC-SR04. **Antes de conectar `Echo` al ESP32** mide el divisor con multímetro (instrucciones en el encabezado del `.ino`). Modos: `m` monitor de distancias, `c` calibración guiada (sugiere los umbrales para `config.h`), `x` prueba de interferencia entre sensores, `e` estados del objeto (entrada → tránsito → salida, con tiempos y alertas).
-4. **motor_test** - TB6612 + motor, **sin botón de paro** (GPIO25 directo a STBY). Arranca solo al 100 %. `s` detener, `f` 100 %, `0`–`9` velocidad (0 a 90 %), `d` PWMA fijo en ALTO sin PWM (diagnóstico), `a` prueba automática (30, 60 y 100 %). Sirve para elegir `PWM_BANDA_PCT`.
-5. **indicadores_test** - LEDs, buzzer **activo** y botón Restablecer (con antirrebote).
-6. **uart_test** - Necesita el ESP32 y la Raspberry Pi conectados. Verifica la comunicación serial.
-7. **integracion_test** - RC522 + compuerta doble (2 servos) + UART funcionando juntos siguiendo el ciclo de clasificación del proyecto (sin sensores de presencia ni motor; la etiqueta se acerca y se retira a mano). Requiere que las pruebas anteriores ya pasen. Ver [integracion_test/README.md](integracion_test/README.md).
-8. **Sistema completo** - [firmware/README.md](../firmware/README.md) y [rpi/README.md](../rpi/README.md).
+| Carpeta | Qué prueba | Notas |
+| --- | --- | --- |
+| [`servo_test/`](servo_test/servo_test.ino) | Compuerta doble (2 servos, GPIO13 y GPIO12) | Calibra los ángulos. Comando `a`: ciclo automático |
+| [`nfc_test/`](nfc_test/nfc_test.ino) | Lector RC522 | Muestra el UID de cada etiqueta |
+| [`ultrasonico_test/`](ultrasonico_test/ultrasonico_test.ino) | Los dos HC-SR04 | Mide el divisor de `Echo` antes de conectarlo. Modos `m`, `c`, `x`, `e` |
+| [`motor_test/`](motor_test/motor_test.ino) | TB6612 y motor | Arranca solo al ciclo de trabajo del firmware. Elige `PWM_BANDA_PCT` |
+| [`indicadores_test/`](indicadores_test/indicadores_test.ino) | LEDs y buzzer activo | Sin botones |
+| [`uart_test/`](uart_test/esp32_uart_test/esp32_uart_test.ino) | UART con la Pi | Tramas reales `LATIDO` y `VIVO`; lado Pi en [`rpi_uart_test.py`](uart_test/rpi/rpi_uart_test.py) |
+| [`integracion_test/`](integracion_test/README.md) | RC522, servos y UART juntos | Sin sensores ni motor |
+| [`panel_web/`](panel_web/README.md) | Panel de punta a punta con Playwright y el emulador | Corre en la PC |
 
-**ir_test** - **OBSOLETO:** los sensores IR se sustituyeron por dos HC-SR04. Se conserva solo como referencia; no usarlo con los HC-SR04 (un `Echo` de 5 V conectado a GPIO34/35 sin divisor puede dañar el ESP32).
+## Requisitos de los sketches
 
-## Requisitos comunes
+- Arduino IDE o `arduino-cli` con el soporte de ESP32 (paquete *esp32 by Espressif Systems*). Placa *ESP32 Dev Module*.
+- Monitor Serial a 115200 baudios.
+- Biblioteca MFRC522 para `nfc_test` y `integracion_test`.
+- Los scripts de la Pi ([`rpi_uart_test.py`](uart_test/rpi/rpi_uart_test.py) y [`rpi_integracion_test.py`](integracion_test/rpi/rpi_integracion_test.py)) necesitan pyserial y usan el módulo `rpi/banda/protocolo.py`, así que se ejecutan con la carpeta `rpi/` del repositorio completa.
 
-- Arduino IDE con soporte para ESP32 instalado
-  - En Preferences -> Board Manager URLs agregar:
-    `https://raw.githubusercontent.com/espressif/arduino-esp32/gh-pages/package_esp32_index.json`
-  - En Board Manager buscar "esp32" e instalar "esp32 by Espressif Systems"
-- Seleccionar placa: "ESP32 Dev Module"
-- Velocidad del Monitor Serial: 115200 baud
-- Bibliotecas: MFRC522 (nfc, integración, firmware)
+## Pruebas automáticas
 
-## Pruebas automáticas (sin hardware)
+Desde la raíz del repositorio:
 
 | Qué | Comando |
-|---|---|
-| Lógica pura del firmware (protocolo, tabla, pendientes, filtro de presencia) | `./firmware/test/correr_pruebas.sh` |
-| Servidor de la Raspberry Pi (protocolo, SQLite, supervisor + ESP32 emulado, HTTP) | `cd rpi && python3 -m unittest discover -s tests -t .` |
+| --- | --- |
+| Lógica del firmware | `bash firmware/test/correr_pruebas.sh` |
+| Servidor de la Pi | `cd rpi && python3 -m unittest discover -s tests -t .` |
+| Lógica del panel (JavaScript) | `node --test pruebas/panel_web/unit/*.mjs` |
+| Panel de punta a punta | `bash pruebas/panel_web/correr.sh` |
+| Constantes de los sketches | `python3 pruebas/verificar_constantes.py` |

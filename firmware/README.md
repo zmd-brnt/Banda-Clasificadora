@@ -1,28 +1,17 @@
-# Firmware del ESP32 — sistema completo
+# Firmware del ESP32
 
-Programa final del ESP32: detecta la pieza con los HC-SR04, detiene la banda, lee el UID con el RC522,
-clasifica con su tabla local, mueve la compuerta, confirma la salida, cuenta y reporta a la Raspberry Pi.
-Sigue clasificando aunque la Raspberry Pi esté apagada.
+Programa final del ESP32: detecta la pieza con los HC-SR04, detiene la banda, lee el UID con el RC522, clasifica con su tabla local, mueve la compuerta, confirma la salida, cuenta y reporta a la Raspberry Pi. Sigue clasificando aunque la Pi esté apagada.
 
-> **Estado:** compila (`arduino-cli`, core esp32 3.3.12, 26 % de flash) y las pruebas de la lógica pura
-> pasan en la PC. **Todavía no se ha cargado en el ESP32 ni se ha probado con el hardware.**
-> Los valores [PROVISIONAL] de `config.h` no están medidos.
+> **Estado:** compila y las pruebas de la lógica pura pasan en la PC. **Todavía no se ha probado con el hardware montado.** Los valores `[PROVISIONAL]` de [`config.h`](banda_clasificadora/config.h) no están medidos (ver la sección de calibración).
 
-## 1. Antes de cargarlo
+Documentación relacionada: cableado y pines en [docs/hardware.md](../docs/hardware.md), ciclo en [docs/maquina-de-estados.md](../docs/maquina-de-estados.md), tramas en [docs/protocolo-uart.md](../docs/protocolo-uart.md) y pruebas en [docs/pruebas.md](../docs/pruebas.md).
 
-Cada módulo debe haber pasado su prueba individual (`pruebas/README.md`). Si algo falla aquí, vuelve a la
-prueba del módulo para aislar la causa. Cableado: [docs/conexiones.md](../docs/conexiones.md).
+## 1. Compilar y cargar
 
-**Sin botón físico de paro:** el paro de emergencia es por software (panel web o `e` en el Monitor Serial). GPIO25 va directo a STBY del TB6612 y GPIO39 queda libre.
+Biblioteca externa: **MFRC522** (miguelbalboa). Placa: *ESP32 Dev Module*. Mientras programas por USB, desconecta el +5 V que va a `VIN` y deja la GND común ([docs/hardware.md](../docs/hardware.md)).
 
-## 2. Compilar y cargar
+Con `arduino-cli`, desde la raíz del repositorio:
 
-Biblioteca externa: **MFRC522** (miguelbalboa). No hay pantalla OLED.
-
-**Arduino IDE:** abre `banda_clasificadora/banda_clasificadora.ino`, placa *ESP32 Dev Module*, instala las
-bibliotecas desde *Administrar bibliotecas* y carga.
-
-**arduino-cli:**
 ```bash
 arduino-cli lib install "MFRC522"
 arduino-cli compile --fqbn esp32:esp32:esp32 firmware/banda_clasificadora
@@ -30,78 +19,77 @@ arduino-cli upload  --fqbn esp32:esp32:esp32 -p /dev/ttyUSB0 firmware/banda_clas
 arduino-cli monitor -p /dev/ttyUSB0 -c baudrate=115200
 ```
 
-**PlatformIO:** desde `firmware/banda_clasificadora/`: `pio run -t upload` y `pio device monitor`.
+Con el Arduino IDE abre `banda_clasificadora/banda_clasificadora.ino` y carga. Con PlatformIO, desde `firmware/banda_clasificadora/`: `pio run -t upload` y `pio device monitor`.
 
-Recuerda (`conexiones.md` §2.3): mientras programas por USB, desconecta el +5 V de la fuente que va a `VIN`
-pero deja la GND común.
+## 2. Uso
 
-## 3. Uso
+Al encender, el ESP32 queda en `PAUSA` (LED amarillo, banda detenida). Pulsa **Arrancar** en el panel ([docs/panel-web.md](../docs/panel-web.md)) o `r` en el Monitor Serial. No hay botones físicos: el arranque, el restablecimiento y el paro de emergencia llegan por UART (`RESTABLECER`, `PARO`) o por el Monitor Serial.
 
-Al encender, la banda queda en **PAUSA** (LED amarillo). Pulsa **Restablecer** para arrancar.
-
-Monitor Serial (115200), útil en pruebas de mesa:
+Monitor Serial a 115200 baudios (escribe la letra y Enter):
 
 | Tecla | Acción |
-|---|---|
-| `s` | Estado completo: ciclo, sensores con distancia, RC522, enlace, seq, pendientes, conteos, contenedores |
+| --- | --- |
+| `s` | Estado: ciclo, motor, compuerta, RC522, sensores con distancia, enlace, `seq`, pendientes, tabla, conteos y contenedores |
 | `t` | Tabla local |
-| `r` | Igual que el botón Restablecer (arranque, restablecer, confirmar vaciado) |
-| `e` | Paro de emergencia por software |
-| `d` | Mostrar/ocultar las distancias de los HC-SR04 cada 500 ms |
-| `l` | Mostrar/ocultar las tramas rutinarias (LATIDO, ESTADO, VIVO) |
-| `h` | Ayuda |
+| `r` | Igual que **Arrancar** o **Restablecer** del panel |
+| `e` | Paro de emergencia |
+| `v` | Vacía el contenedor lleno (solo en `PAUSA_CONTENEDOR`) |
+| `d` | Muestra u oculta las distancias de los HC-SR04 cada 500 ms |
+| `l` | Muestra u oculta las tramas rutinarias (`LATIDO`, `ESTADO`, `VIVO`) |
+| `a`, `b`, `n` | Registra la última etiqueta leída como A (izquierda), B (derecha) o rechazo |
+| `x` | Borra la tabla local |
+| `i`, `o`, `c` | Prueba manual de la compuerta: izquierda, derecha, centro |
+| `h` o `?` | Ayuda |
 
-Qué se guarda en memoria no volátil (NVS, sobrevive a reinicios): último `seq`, conteos A/B/R y sin leer,
-ocupación y capacidad de cada contenedor, tabla local y la cola de eventos sin ACK.
+Se guardan en memoria no volátil (NVS): el último `seq`, los conteos, el contenido y la capacidad de cada contenedor, la tabla local y la cola de eventos sin ACK ([docs/maquina-de-estados.md](../docs/maquina-de-estados.md)).
 
-## 4. Estructura
+### Modo solo ESP32
+
+Con `MODO_SOLO_ESP32` en 1 en `config.h` el firmware no transmite nada por UART y las etiquetas se registran con `a`, `b` y `n`; con la banda en `PAUSA` o `ESPERA`, acercar una etiqueta al RC522 muestra su UID y mueve la compuerta de prueba. El valor por defecto es 0 (sistema completo).
+
+## 3. Estructura
 
 | Archivo | Contenido | ¿Se prueba en la PC? |
-|---|---|---|
-| `banda_clasificadora.ino` | Máquina de estados ([docs/maquina-de-estados.md](../docs/maquina-de-estados.md)), comandos de la Pi, Monitor Serial, arranque | No |
-| `config.h` | Pines, tiempos y umbrales | — |
-| `protocolo.*` | Checksum, tramas y comandos ([docs/protocolo-uart.md](../docs/protocolo-uart.md)) | Sí |
-| `tabla.*` | Tabla local UID → categoría | Sí |
+| --- | --- | --- |
+| `banda_clasificadora.ino` | Máquina de estados, comandos de la Pi, Monitor Serial y arranque | No |
+| `config.h` | Pines, tiempos y umbrales | No |
+| `protocolo.*` | Checksum, tramas y comandos | Sí |
+| `tabla.*` | Tabla local UID a categoría | Sí |
 | `pendientes.*` | Cola de eventos sin ACK | Sí |
 | `deteccion.*` | Distancia y filtro de presencia | Sí |
-| `ultrasonico.*` | Dos HC-SR04, medidos por turnos, con interrupciones (no bloquea) | No |
-| `actuadores.*` | Motor (PWMA) y compuerta doble (2 servos: GPIO13 y GPIO12) | No |
-| `interfaz.*` | Driver STBY, botón Restablecer, LEDs, buzzer activo | No |
+| `ultrasonico.*` | Dos HC-SR04 medidos por turnos, con interrupciones | No |
+| `actuadores.*` | Motor (PWMA) y compuerta doble (GPIO13 y GPIO12) | No |
+| `interfaz.*` | Driver STBY, LEDs y buzzer activo | No |
 | `nfc.*` | RC522 | No |
-| `enlace.*` | UART: envío, recepción, latido, reintentos | No |
+| `enlace.*` | UART: envío, recepción, latido y reintentos | No |
 
-## 5. Pruebas de la lógica pura (en la PC)
+Las rutas son relativas a `firmware/banda_clasificadora/`.
+
+## 4. Pruebas de la lógica pura (en la PC)
+
+Desde la raíz del repositorio, con `g++` instalado:
 
 ```bash
-./firmware/test/correr_pruebas.sh
+bash firmware/test/correr_pruebas.sh
 ```
-Necesita `g++`. Resultado esperado: `TODAS LAS PRUEBAS PASARON` (90 verificaciones al momento de escribir esto).
 
-## 6. Calibración (con el montaje real)
+Resultado esperado: `TODAS LAS PRUEBAS PASARON`. El resto de las pruebas está en [docs/pruebas.md](../docs/pruebas.md).
 
-1. **Umbrales HC-SR04:** `pruebas/ultrasonico_test`, modo `c`. Copia los umbrales sugeridos a
-   `UMBRAL_INSP_CM` y `UMBRAL_SALIDA_CM`.
-2. **Velocidad:** `pruebas/motor_test`. Elige el `PWM_BANDA_PCT` más bajo con el que la banda arranca con carga.
-3. **Tiempos:** con la banda a esa velocidad mide (cronómetro o el `ciclo_ms` del panel):
-   - inspección → salida: `SALIDA_TIMEOUT_MS` ≈ el doble del tiempo medido;
-   - salida → caída en el contenedor: `RETORNO_CENTRO_MS`;
-   - un atasco "razonable": `ATASCO_MS`.
-4. **Lectura NFC:** si la etiqueta queda antes o después del RC522 al detenerse la banda, ajusta
-   `RETARDO_PARO_MS` o mueve el sensor de inspección.
-5. **Ángulos de los servos:** calibra con `pruebas/servo_test` y copia a `config.h` `SERVO_CENTRO1/2`, `SERVO_DESVIO`,
-   `SERVO_SENTIDO_IZQ` y `SERVO_INVERTIR1/2` (mismos nombres sin el prefijo `SERVO_` en la prueba).
+## 5. Calibración
 
-Anota cada valor medido (fecha, condición, resultado) en la documentación mecánica del módulo A.
+Con el montaje real, y anotando fecha, condición y resultado de cada medición:
 
-## 7. Pruebas del sistema
+1. **Umbrales HC-SR04:** [`pruebas/ultrasonico_test`](../pruebas/ultrasonico_test/ultrasonico_test.ino), modo `c`. Copia los umbrales sugeridos a `UMBRAL_INSP_CM` y `UMBRAL_SALIDA_CM`.
+2. **Velocidad:** [`pruebas/motor_test`](../pruebas/motor_test/motor_test.ino). Elige el `PWM_BANDA_PCT` más bajo con el que la banda arranca con carga.
+3. **Tiempos:** a esa velocidad mide (cronómetro o el `ciclo_ms` del panel) y ajusta `SALIDA_TIMEOUT_MS` (más o menos el doble del tiempo entre inspección y salida), `RETORNO_CENTRO_MS` (de la salida a la caída en el contenedor) y `ATASCO_MS`.
+4. **Lectura NFC:** si la etiqueta queda antes o después del RC522 cuando la banda se detiene, mueve el sensor de inspección o la antena.
+5. **Servos:** calibra con [`pruebas/servo_test`](../pruebas/servo_test/servo_test.ino) y copia `SERVO_CENTRO1/2`, `SERVO_DESVIO`, `SERVO_SENTIDO_IZQ` y `SERVO_INVERTIR1/2` a `config.h`.
 
-Los casos de `pruebas/integracion_test/README.md` siguen valiendo, ahora con sensores y motor reales, más las
-pruebas del avance §8: 50 ciclos con piezas A, B y sin etiqueta; atasco, etiqueta ausente, interrupción de
-alimentación y desconexión de la Raspberry Pi. El panel exporta el historial completo en CSV como evidencia.
+Después de cambiar `config.h`, corre `python3 pruebas/verificar_constantes.py` para ver qué sketches de prueba quedaron con otro valor.
 
-## 8. Limitaciones
+## 6. Limitaciones
 
-- Los servos no tienen retroalimentación: la posición de la compuerta solo se verifica indirectamente con el
-  sensor de salida (y a simple vista).
-- El paro es solo por software (panel web / Monitor Serial): si el programa se traba, el motor no se corta por hardware (el watchdog reinicia el ESP32 en ~5 s).
-- Piezas muy juntas pueden terminar en rechazo `SIN_LECTURA` (ver `docs/maquina-de-estados.md` §3).
+- Los servos no informan su posición: la compuerta solo se verifica de forma indirecta con el sensor de salida y a simple vista.
+- El paro es solo por software: si el programa se traba, el motor no se corta por hardware (el watchdog reinicia el ESP32 en unos 5 s).
+- Si llegan piezas muy juntas, el ESP32 envía la alerta `PIEZAS_JUNTAS` y procesa la siguiente como una pieza nueva; con la banda a la velocidad de trabajo conviene medir la separación mínima que el sistema tolera.
+- La cola de eventos guarda 16 piezas sin `ACK`; al llenarse se pierde la más antigua (`PENDIENTES_PERDIDOS`).
