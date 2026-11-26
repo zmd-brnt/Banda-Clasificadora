@@ -1,11 +1,9 @@
 // Vista de presentacion: refleja la banda en tiempo real y nunca muestra datos viejos como actuales.
 import { ESTADOS, CICLO, CATEGORIA, siguiente } from "./textos.js";
-import { crearModelo, aplicarInstantanea, aplicarEvento, tiempoEnEstado, casiLleno } from "./estado.js";
-import { obtenerEstado, escucharEventos } from "./api.js";
+import { crearModelo, tiempoEnEstado, casiLleno } from "./estado.js";
+import { conectarPanel } from "./conexion.js";
 import { crearEscena, bandaEnMarcha } from "./escena.js";
 
-const TIMEOUT_ESTADO_MS = 4000;
-const REINTENTO_MS = 2000;
 const CASOS_ESPECIALES = ["PAUSA_CONTENEDOR", "ERROR", "EMERGENCIA"];
 const CHECK = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 6.5l2.6 2.6L10 3.4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
@@ -117,41 +115,17 @@ function renderTodo() {
 }
 
 // ---- datos ----
-let pidiendo = false;
-async function sincronizar() {
-  if (pidiendo) return;
-  pidiendo = true;
-  try {
-    const inst = await obtenerEstado(TIMEOUT_ESTADO_MS);
-    modelo = aplicarInstantanea(modelo, inst, Date.now());
-  } catch {
-    // Sin respuesta: se conserva el modelo, pero la vista queda marcada sin enlace
-    // y se reintenta mientras la conexion siga abierta.
-    modelo = { ...modelo, enlaceOk: false };
-    if (modelo.conectado) setTimeout(sincronizar, REINTENTO_MS);
-  } finally {
-    pidiendo = false;
-    renderTodo();
-  }
-}
-
-escucharEventos(
-  (ev) => {
-    const antes = modelo.estado;
-    modelo = aplicarEvento(modelo, ev);
-    // El reloj de la Pi puede diferir del navegador: el cambio acaba de ocurrir, se mide desde ahora.
-    if (ev.tipo === "ESTADO") modelo = { ...modelo, estadoDesde: Date.now() };
+conectarPanel({
+  leer: () => modelo,
+  fijar: (m) => { modelo = m; },
+  alCambiar: renderTodo,
+  alEvento: (ev, antes) => {
     if (ev.tipo === "ESTADO" || ev.tipo === "ENLACE") renderTodo();
     else if (ev.tipo === "LECTURA" || ev.tipo === "PIEZA") { renderPieza(); renderEscena(); }
     else if (ev.tipo === "CONTENEDORES") { renderContenedores(); renderEscena(); }
     if (antes !== modelo.estado) renderTiempo();
   },
-  (conectado) => {
-    modelo = { ...modelo, conectado };
-    renderTodo();
-    if (conectado) sincronizar();
-  },
-);
+});
 
 setInterval(renderTiempo, 200);
 renderTodo();

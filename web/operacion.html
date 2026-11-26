@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Operación de la banda</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/fuentes/Fraunces-variable.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fuentes/Figtree-variable.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/css/base.css">
+<link rel="stylesheet" href="/css/operacion.css">
+</head>
+<body class="operacion">
+<header class="op-barra">
+  <h1>Operación de la banda</h1>
+  <div class="op-estado">
+    <span class="op-pill"><i id="punto-estado" class="neutro"></i><span id="txt-estado">Conectando</span></span>
+    <span class="op-pill"><i id="punto-enlace" class="mal"></i><span id="txt-enlace">Enlace con ESP32: caído</span></span>
+  </div>
+  <a class="op-enlace" href="/">Ver presentación</a>
+</header>
+
+<main class="op-main">
+  <div class="op-col">
+    <section class="op-card op-controles" aria-labelledby="h-controles">
+      <h2 id="h-controles">Controles</h2>
+      <p class="op-frase" id="frase-estado"></p>
+      <button type="button" class="op-btn op-principal" id="btn-principal" disabled>En marcha</button>
+      <p class="op-aviso" id="rechazo" role="alert" hidden></p>
+      <p class="op-razon" id="razon" hidden></p>
+      <button type="button" class="op-btn op-paro" id="btn-paro">Paro de emergencia</button>
+    </section>
+
+    <section class="op-card" aria-labelledby="h-cont">
+      <h2 id="h-cont">Contenedores</h2>
+      <ul class="op-lista" id="contenedores"></ul>
+    </section>
+  </div>
+
+  <div class="op-col">
+    <section class="op-card" aria-labelledby="h-alertas">
+      <div class="op-titulo">
+        <h2 id="h-alertas">Alertas</h2>
+        <button type="button" class="op-btn op-sec" id="btn-reconocer">Reconocer</button>
+      </div>
+      <ul class="op-alertas" id="alertas"></ul>
+    </section>
+
+    <section class="op-card" aria-labelledby="h-etiquetas">
+      <h2 id="h-etiquetas">Etiquetas</h2>
+      <form class="op-form" id="form-etiqueta" autocomplete="off">
+        <label>UID<input id="et-uid" name="uid" required placeholder="04:A3:1F:5B" maxlength="40"></label>
+        <label>Nombre<input id="et-nombre" name="nombre" required maxlength="60"></label>
+        <label>Categoría
+          <select id="et-cat" name="categoria">
+            <option value="A">Contenedor A</option>
+            <option value="B">Contenedor B</option>
+            <option value="R">Rechazo</option>
+          </select>
+        </label>
+        <div class="op-fila-btn">
+          <button type="submit" class="op-btn">Registrar etiqueta</button>
+          <button type="button" class="op-btn op-sec" id="et-ultima" hidden>Usar UID de la última lectura</button>
+        </div>
+      </form>
+      <div class="op-tabla-wrap">
+        <table class="op-tabla">
+          <thead><tr><th scope="col">UID</th><th scope="col">Nombre</th><th scope="col">Categoría</th><th scope="col"><span class="op-solo-lector">Acciones</span></th></tr></thead>
+          <tbody id="tabla-etiquetas"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="op-card" aria-labelledby="h-historial">
+      <div class="op-titulo">
+        <h2 id="h-historial">Historial</h2>
+        <a class="op-btn op-sec" href="/api/historial.csv" download>Descargar CSV</a>
+      </div>
+      <div class="op-tabla-wrap">
+        <table class="op-tabla">
+          <thead><tr><th scope="col">Hora</th><th scope="col">Objeto</th><th scope="col">Categoría</th></tr></thead>
+          <tbody id="tabla-piezas"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+</main>
+
+<div class="op-toast" id="toast" role="status" aria-live="polite"></div>
+
+<dialog class="op-dialogo" id="dialogo" aria-labelledby="dlg-titulo">
+  <form method="dialog">
+    <h2 id="dlg-titulo"></h2>
+    <p id="dlg-texto"></p>
+    <div class="op-fila-btn">
+      <button type="submit" class="op-btn op-sec" value="cancelar" autofocus>Cancelar</button>
+      <button type="submit" class="op-btn op-paro" value="confirmar" id="dlg-ok"></button>
+    </div>
+  </form>
+</dialog>
+<script type="module" src="/js/operacion.js"></script>
+</body>
+</html>
