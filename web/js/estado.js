@@ -12,14 +12,17 @@ export function crearModelo() {
 }
 
 // La instantanea reemplaza todo. Sus piezas vienen ascendentes; el modelo las guarda las mas nuevas primero.
-export function aplicarInstantanea(modelo, inst) {
+// ahoraLocal (ms): reloj del navegador al recibir la instantanea. estado_desde viene del reloj de la Pi,
+// que puede estar desfasado: se convierte al reloj local con offset = servidor_ahora - ahoraLocal.
+export function aplicarInstantanea(modelo, inst, ahoraLocal = Date.now()) {
   const nuevo = crearModelo();
+  const offset = inst.servidor_ahora != null ? inst.servidor_ahora - ahoraLocal : 0;
   return {
     ...nuevo,
     conectado: modelo.conectado,
     enlaceOk: !!inst.enlace_ok,
     estado: inst.estado ?? null,
-    estadoDesde: inst.estado_desde ?? null,
+    estadoDesde: inst.estado_desde != null ? inst.estado_desde - offset : null,
     piezaActual: inst.pieza_actual ?? null,
     contenedores: { ...nuevo.contenedores, ...(inst.contenedores || {}) },
     piezas: [...(inst.piezas || [])].reverse().slice(0, MAX_PIEZAS),

@@ -55,7 +55,9 @@ function renderTiempo() {
 
 function renderPieza() {
   const p = modelo.piezaActual;
-  if (!p) {
+  if (!p && modelo.estado === "LECTURA_NFC") {
+    $("pieza-actual").innerHTML = '<div class="pr-vacio">Leyendo etiqueta…</div>';
+  } else if (!p) {
     $("pieza-actual").innerHTML = '<div class="pr-big">Sin pieza</div><div class="pr-vacio">Sin pieza en proceso. Aparecerá cuando el lector detecte una.</div>';
   } else {
     const cat = etiquetaCategoria(p.categoria);
@@ -121,7 +123,7 @@ async function sincronizar() {
   pidiendo = true;
   try {
     const inst = await obtenerEstado(TIMEOUT_ESTADO_MS);
-    modelo = aplicarInstantanea(modelo, inst);
+    modelo = aplicarInstantanea(modelo, inst, Date.now());
   } catch {
     // Sin respuesta: se conserva el modelo, pero la vista queda marcada sin enlace
     // y se reintenta mientras la conexion siga abierta.

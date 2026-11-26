@@ -95,3 +95,16 @@ test("contenedorLleno y casiLleno", () => {
   assert.equal(casiLleno({ contenido: 11, capacidad: 15 }), false);
   assert.equal(casiLleno({ contenido: 0, capacidad: 0 }), false);
 });
+
+test("instantanea compensa un reloj de la Pi adelantado una hora", () => {
+  const hora = 3600000;
+  const local = 1_000_000_000;
+  const inst = { servidor_ahora: local + hora, estado_desde: local + hora - 2500, estado: "ESPERA" };
+  const m = aplicarInstantanea(crearModelo(), inst, local);
+  assert.equal(tiempoEnEstado(m, local), 2.5);
+});
+
+test("instantanea sin servidor_ahora no desplaza estado_desde", () => {
+  const m = aplicarInstantanea(crearModelo(), { estado_desde: 500 }, 9999);
+  assert.equal(m.estadoDesde, 500);
+});

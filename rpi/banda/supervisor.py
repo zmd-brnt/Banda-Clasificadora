@@ -258,6 +258,7 @@ class Supervisor:
                 "enlace_ok": self.enlace_ok,
                 "estado": self.estado_esp32,
                 "estado_desde": self.estado_desde,
+                "servidor_ahora": ahora_ms(),   # para que el navegador compense la diferencia de relojes
                 "pieza_actual": dict(self.pieza_actual) if self.pieza_actual else None,
                 "version_tabla": self.db.version_tabla(),
                 "version_esp32": self.version_esp32,

@@ -73,6 +73,11 @@ class TestSupervisorPanel(unittest.TestCase):
         self.rx("ESTADO,MARCHA")
         self.assertIsNotNone(self.sup.instantanea()["pieza_actual"])
 
+    def test_servidor_ahora_en_instantanea(self):
+        from banda.db import ahora_ms
+        ahora = self.sup.instantanea()["servidor_ahora"]
+        self.assertLess(abs(ahora - ahora_ms()), 2000)
+
     def test_estado_desde_en_instantanea(self):
         self.assertIsNone(self.sup.instantanea()["estado_desde"])
         self.rx("ESTADO,MARCHA")
