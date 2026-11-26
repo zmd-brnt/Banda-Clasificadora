@@ -1,11 +1,11 @@
 // config.h — Pines, tiempos y umbrales del firmware de la banda clasificadora
 //
-// Pines: docs/conexiones.md §3 (con las decisiones HC-SR04 y AIN1/AIN2 fijos).
+// Pines: docs/hardware.md (con las decisiones HC-SR04 y AIN1/AIN2 fijos).
 //
 // IMPORTANTE: los valores marcados [PROVISIONAL] NO estan medidos. Son un punto de partida
 // para que el firmware funcione en la mesa; se reemplazan con las mediciones del montaje
-// real (velocidad de la banda, distancias, umbrales de los HC-SR04). Ver docs/mecanica.md
-// cuando exista y la seccion "Calibracion" de firmware/README.md.
+// real (velocidad de la banda, distancias, umbrales de los HC-SR04). Ver docs/hardware.md y
+// la seccion "Calibracion" de firmware/README.md.
 
 #pragma once
 
@@ -15,13 +15,13 @@
 #define PIN_RC522_RST    4
 // SCK 18, MOSI 23, MISO 19: bus VSPI por defecto (SPI.begin())
 
-// HC-SR04 (Echo SIEMPRE a traves del divisor de voltaje, docs/conexiones.md §5.3)
+// HC-SR04 (Echo SIEMPRE a traves del divisor de voltaje, docs/hardware.md)
 #define PIN_TRIG_INSP    14
 #define PIN_ECHO_INSP    34
 #define PIN_TRIG_SALIDA  27
 #define PIN_ECHO_SALIDA  35
 
-// Compuerta doble: dos servos SG90, uno en cada lateral de la banda (docs/conexiones.md §5.4)
+// Compuerta doble: dos servos SG90, uno en cada lateral de la banda (docs/hardware.md)
 #define PIN_SERVO1       13     // lateral izquierdo
 #define PIN_SERVO2       12     // lateral derecho (pin de arranque: no debe estar en ALTO al encender)
 

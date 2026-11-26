@@ -1,6 +1,6 @@
 // Prueba de LEDs y buzzer activo (sin boton: el restablecimiento es desde el panel web)
 //
-// Conexiones (docs/conexiones.md §5.6 y §5.8):
+// Conexiones (docs/hardware.md):
 //   GPIO32 -> 330 Ω -> LED verde -> GND
 //   GPIO33 -> 330 Ω -> LED amarillo -> GND
 //   GPIO2  -> 330 Ω -> LED rojo -> GND        (tambien enciende el LED azul de la placa)

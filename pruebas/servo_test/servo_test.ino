@@ -16,7 +16,7 @@
 //
 //   El brazo del lado contrario al desvio es el que empuja; el otro se abre hacia fuera.
 //
-// Conexiones (docs/conexiones.md §5.4):
+// Conexiones (docs/hardware.md):
 //   Servo 1 (lateral IZQUIERDO) senal -> GPIO13
 //   Servo 2 (lateral DERECHO)   senal -> GPIO12   (ver aviso de arranque abajo)
 //   Rojo de ambos  -> +5 V rama de POTENCIA (NO el pin 5V/3V3 del ESP32)

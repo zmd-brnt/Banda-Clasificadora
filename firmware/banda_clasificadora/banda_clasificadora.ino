@@ -8,7 +8,7 @@
 //   firmware/README.md          como compilar, cargar, calibrar y probar
 //   docs/maquina-de-estados.md  estados y transiciones
 //   docs/protocolo-uart.md      tramas con la Raspberry Pi
-//   docs/conexiones.md          cableado
+//   docs/hardware.md           cableado
 //
 // Archivos:
 //   config.h       pines, tiempos y umbrales ([PROVISIONAL] = falta medirlo)

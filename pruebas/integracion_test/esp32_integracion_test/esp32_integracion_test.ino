@@ -25,7 +25,7 @@
 //   La Raspberry Pi confirma cada PIEZA con ACK; sin ACK el ESP32 reintenta. Si el enlace cae,
 //   el ESP32 sigue clasificando con su tabla local y reenvia los pendientes al reconectar.
 //
-// Conexiones (ver docs/conexiones.md):
+// Conexiones (ver docs/hardware.md):
 //   RC522:  SDA->GPIO5  SCK->GPIO18  MOSI->GPIO23  MISO->GPIO19  RST->GPIO4  3.3V->3V3  GND->GND
 //   Servo 1 (lateral izq.): senal->GPIO13   Servo 2 (lateral der.): senal->GPIO12
 //           rojo de ambos->+5V rama de potencia (NO del ESP32)  cafe->GND comun

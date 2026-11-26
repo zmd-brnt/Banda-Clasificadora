@@ -5,7 +5,7 @@
 //   - Recibir y validar tramas de la Pi y entregar los comandos al programa principal.
 //   - Latido cada LATIDO_MS; el enlace se da por caido sin tramas validas en ENLACE_TIMEOUT_MS.
 //   - Cola de eventos sin ACK: reintento cada REINTENTO_MS mientras haya enlace.
-//     La cola se guarda en NVS (memoria.h) para sobrevivir a reinicios.
+//     La cola se guarda en NVS (Preferences, en el .ino) para sobrevivir a reinicios.
 //
 // La especificacion de las tramas esta en docs/protocolo-uart.md.
 

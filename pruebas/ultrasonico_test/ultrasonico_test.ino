@@ -2,7 +2,7 @@
 //
 // Los sensores de presencia son HC-SR04 (no hay sensores IR).
 //
-// Conexiones (docs/conexiones.md §5.3):
+// Conexiones (docs/hardware.md):
 //   HC-SR04 inspeccion: VCC -> +5 V rama logica, GND -> GND comun,
 //                       Trig -> GPIO14, Echo -> divisor (1 kΩ / 2 kΩ) -> GPIO34
 //   HC-SR04 salida:     VCC -> +5 V rama logica, GND -> GND comun,

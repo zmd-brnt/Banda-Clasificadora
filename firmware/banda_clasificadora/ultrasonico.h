@@ -4,7 +4,7 @@
 // eco del otro). El ancho del pulso Echo se mide con interrupciones, asi loop() no se
 // detiene esperando el eco como pasaria con pulseIn().
 //
-// Echo llega al ESP32 a traves de un divisor de voltaje (docs/conexiones.md §5.3).
+// Echo llega al ESP32 a traves de un divisor de voltaje (docs/hardware.md).
 
 #pragma once
 #include <Arduino.h>
