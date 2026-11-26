@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Banda clasificadora</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/fuentes/Fraunces-variable.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fuentes/Figtree-variable.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/css/base.css">
+<link rel="stylesheet" href="/css/escena.css">
+<link rel="stylesheet" href="/css/presentacion.css">
+</head>
+<body class="presentacion">
+<main class="pr-root" id="raiz">
+  <header class="pr-head">
+    <h1 class="pr-title">Banda clasificadora</h1>
+    <div class="pr-pills" id="pastillas">
+      <div class="pr-pill"><i id="punto-enlace"></i><span id="txt-enlace">Enlace con ESP32</span></div>
+      <div class="pr-pill"><i id="punto-banda"></i><span id="txt-banda">Banda</span></div>
+    </div>
+    <div class="pr-banner" id="banner" role="alert" hidden>Sin conexión con la banda</div>
+  </header>
+
+  <section class="pr-mid">
+    <aside class="pr-card" id="panel-estado">
+      <div class="pr-h"><i></i>Estado</div>
+      <div class="pr-big" id="est-nombre">Conectando</div>
+      <p class="pr-txt" id="est-frase"></p>
+      <div class="pr-nx"><span>Siguiente</span><b id="est-sig">-</b></div>
+      <div class="pr-nx pr-nx2"><span>Tiempo en este estado</span><b id="est-tiempo">-</b></div>
+      <div class="pr-step" id="est-paso"></div>
+      <div class="pr-seg" id="est-seg"></div>
+    </aside>
+
+    <div class="pr-center" id="panel-escena">
+      <div class="escena" id="escena">
+        <div class="pr-col" data-bin="A" style="left:25.705%"></div>
+        <div class="pr-col" data-bin="R" style="left:50%"></div>
+        <div class="pr-col" data-bin="B" style="left:74.295%"></div>
+      </div>
+    </div>
+
+    <aside class="pr-card" id="panel-pieza">
+      <div class="pr-h">Pieza actual</div>
+      <div id="pieza-actual"></div>
+      <div class="pr-sub">Últimas piezas</div>
+      <div class="pr-rows" id="ultimas"></div>
+    </aside>
+  </section>
+
+  <nav class="pr-track" id="pista" aria-label="Estados del ciclo"></nav>
+  <a class="pr-op" href="/operacion.html">Operación</a>
+</main>
+<script type="module" src="/js/presentacion.js"></script>
+</body>
+</html>

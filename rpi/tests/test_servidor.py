@@ -46,8 +46,8 @@ class TestServidor(unittest.TestCase):
     def test_panel_y_estado(self):
         codigo, html = self.pedir("GET", "/")
         self.assertEqual(codigo, 200)
-        self.assertIn(b"Banda Clasificadora", html)
-        codigo, js = self.pedir("GET", "/js/main.js")
+        self.assertIn(b"Banda clasificadora", html)
+        codigo, js = self.pedir("GET", "/js/presentacion.js")
         self.assertEqual(codigo, 200)
         codigo, cuerpo = self.pedir("GET", "/api/estado")
         estado = json.loads(cuerpo)

@@ -17,8 +17,19 @@ async function pedir(metodo, ruta, cuerpo) {
   }
 }
 
-export async function obtenerEstado() {
-  const r = await fetch("/api/estado", { cache: "no-store" });
+// timeoutMs > 0 aborta la peticion si el servidor no responde a tiempo (rechaza con AbortError).
+export async function obtenerEstado(timeoutMs = 0) {
+  const ctl = new AbortController();
+  const reloj = timeoutMs > 0 ? setTimeout(() => ctl.abort(), timeoutMs) : null;
+  try {
+    return await pedirEstado(ctl.signal);
+  } finally {
+    if (reloj) clearTimeout(reloj);
+  }
+}
+
+async function pedirEstado(signal) {
+  const r = await fetch("/api/estado", { cache: "no-store", signal });
   if (!r.ok) throw new Error(`/api/estado respondió ${r.status}`);
   return r.json();
 }
